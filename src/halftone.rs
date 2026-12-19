@@ -24,10 +24,15 @@ impl fmt::Display for HalftoneError {
         match self {
             Self::ZeroDimension => write!(f, "image dimensions must be non-zero"),
             Self::InvalidMatrix => write!(f, "threshold matrix dimensions or data are invalid"),
-            Self::InvalidOutputAlignment => write!(f, "output alignment must be a non-zero power of two"),
+            Self::InvalidOutputAlignment => {
+                write!(f, "output alignment must be a non-zero power of two")
+            }
             Self::InputStrideTooSmall => write!(f, "input stride is smaller than image width"),
             Self::InputLength { expected, actual } => {
-                write!(f, "input length mismatch: expected {expected}, got {actual}")
+                write!(
+                    f,
+                    "input length mismatch: expected {expected}, got {actual}"
+                )
             }
             Self::Raster(error) => write!(f, "{error}"),
         }
@@ -91,7 +96,9 @@ pub fn halftone_gray8(
         .checked_add(output_alignment - 1)
         .map(|value| value & !(output_alignment - 1))
         .ok_or(HalftoneError::ZeroDimension)?;
-    let output_len = stride.checked_mul(height).ok_or(HalftoneError::ZeroDimension)?;
+    let output_len = stride
+        .checked_mul(height)
+        .ok_or(HalftoneError::ZeroDimension)?;
     let mut output = vec![0u8; output_len];
 
     for y in 0..height {
@@ -184,15 +191,45 @@ mod tests {
     #[test]
     fn rejects_invalid_input_and_matrix() {
         assert_eq!(
-            halftone_gray8(&[0], 2, 1, 2, &[0], 1, 1, 1, ThresholdRule::DarkerThanThreshold),
+            halftone_gray8(
+                &[0],
+                2,
+                1,
+                2,
+                &[0],
+                1,
+                1,
+                1,
+                ThresholdRule::DarkerThanThreshold
+            ),
             Err(HalftoneError::InputStrideTooSmall)
         );
         assert_eq!(
-            halftone_gray8(&[0], 1, 1, 1, &[], 0, 1, 1, ThresholdRule::DarkerThanThreshold),
+            halftone_gray8(
+                &[0],
+                1,
+                1,
+                1,
+                &[],
+                0,
+                1,
+                1,
+                ThresholdRule::DarkerThanThreshold
+            ),
             Err(HalftoneError::InvalidMatrix)
         );
         assert_eq!(
-            halftone_gray8(&[0], 1, 1, 1, &[0], 1, 1, 0, ThresholdRule::DarkerThanThreshold),
+            halftone_gray8(
+                &[0],
+                1,
+                1,
+                1,
+                &[0],
+                1,
+                1,
+                0,
+                ThresholdRule::DarkerThanThreshold
+            ),
             Err(HalftoneError::InvalidOutputAlignment)
         );
     }
