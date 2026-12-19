@@ -3,7 +3,9 @@
 pub mod halftone;
 pub mod raster;
 
-pub use halftone::{halftone_gray8, HalftoneError, ThresholdRule};
+pub use halftone::{
+    halftone_gray8, GrayImage, HalftoneConfig, HalftoneError, ThresholdRule, ThresholdTile,
+};
 pub use raster::{RasterError, RasterLayout, RasterPage};
 
 /// Driver implementation status. Protocol encoding remains intentionally
