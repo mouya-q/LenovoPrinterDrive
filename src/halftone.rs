@@ -193,7 +193,7 @@ mod tests {
         assert_eq!(
             halftone_gray8(
                 &[0, 0],
-                2,
+                3,
                 1,
                 2,
                 &[0],
