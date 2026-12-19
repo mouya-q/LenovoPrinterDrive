@@ -16,7 +16,10 @@ impl fmt::Display for RasterError {
                 write!(f, "row length mismatch: expected {expected}, got {actual}")
             }
             Self::BufferLength { expected, actual } => {
-                write!(f, "buffer length mismatch: expected {expected}, got {actual}")
+                write!(
+                    f,
+                    "buffer length mismatch: expected {expected}, got {actual}"
+                )
             }
             Self::SizeOverflow => write!(f, "raster dimensions overflow addressable memory"),
         }
@@ -38,7 +41,11 @@ impl RasterLayout {
             return Err(RasterError::ZeroDimension);
         }
         let stride = width.checked_add(7).ok_or(RasterError::SizeOverflow)? / 8;
-        Ok(Self { width, height, stride })
+        Ok(Self {
+            width,
+            height,
+            stride,
+        })
     }
 
     pub fn aligned_1bpp(
@@ -57,11 +64,17 @@ impl RasterLayout {
             .checked_add(alignment - 1)
             .ok_or(RasterError::SizeOverflow)?
             & !(alignment - 1);
-        Ok(Self { width, height, stride })
+        Ok(Self {
+            width,
+            height,
+            stride,
+        })
     }
 
     pub fn buffer_len(self) -> Result<usize, RasterError> {
-        self.stride.checked_mul(self.height).ok_or(RasterError::SizeOverflow)
+        self.stride
+            .checked_mul(self.height)
+            .ok_or(RasterError::SizeOverflow)
     }
 }
 
@@ -72,17 +85,19 @@ pub struct RasterPage {
 }
 
 impl RasterPage {
-    pub fn from_packed_rows(
-        width: usize,
-        height: usize,
-        rows: &[u8],
-    ) -> Result<Self, RasterError> {
+    pub fn from_packed_rows(width: usize, height: usize, rows: &[u8]) -> Result<Self, RasterError> {
         let layout = RasterLayout::packed_1bpp(width, height)?;
         let expected = layout.buffer_len()?;
         if rows.len() != expected {
-            return Err(RasterError::BufferLength { expected, actual: rows.len() });
+            return Err(RasterError::BufferLength {
+                expected,
+                actual: rows.len(),
+            });
         }
-        Ok(Self { layout, data: rows.to_vec() })
+        Ok(Self {
+            layout,
+            data: rows.to_vec(),
+        })
     }
 
     pub fn from_aligned_rows(
@@ -94,9 +109,15 @@ impl RasterPage {
         let layout = RasterLayout::aligned_1bpp(width, height, alignment)?;
         let expected = layout.buffer_len()?;
         if rows.len() != expected {
-            return Err(RasterError::BufferLength { expected, actual: rows.len() });
+            return Err(RasterError::BufferLength {
+                expected,
+                actual: rows.len(),
+            });
         }
-        Ok(Self { layout, data: rows.to_vec() })
+        Ok(Self {
+            layout,
+            data: rows.to_vec(),
+        })
     }
 
     pub fn layout(&self) -> RasterLayout {
@@ -136,7 +157,13 @@ mod tests {
     #[test]
     fn rejects_wrong_buffer_size() {
         let err = RasterPage::from_packed_rows(100, 2, &[0; 12]).unwrap_err();
-        assert_eq!(err, RasterError::BufferLength { expected: 26, actual: 12 });
+        assert_eq!(
+            err,
+            RasterError::BufferLength {
+                expected: 26,
+                actual: 12
+            }
+        );
     }
 
     #[test]
