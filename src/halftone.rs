@@ -9,6 +9,27 @@ pub enum ThresholdRule {
     InvertedGrayAtLeastThreshold,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct GrayImage<'a> {
+    pub data: &'a [u8],
+    pub width: usize,
+    pub height: usize,
+    pub stride: usize,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct ThresholdTile<'a> {
+    pub values: &'a [u8],
+    pub width: usize,
+    pub height: usize,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct HalftoneConfig {
+    pub output_alignment: usize,
+    pub rule: ThresholdRule,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HalftoneError {
     ZeroDimension,
@@ -53,63 +74,59 @@ impl From<RasterError> for HalftoneError {
 /// represents a black pixel. This is a generic ordered-dither primitive; the
 /// vendor matrix and exact M7206W polarity still require reference validation.
 pub fn halftone_gray8(
-    input: &[u8],
-    width: usize,
-    height: usize,
-    input_stride: usize,
-    thresholds: &[u8],
-    threshold_width: usize,
-    threshold_height: usize,
-    output_alignment: usize,
-    rule: ThresholdRule,
+    image: GrayImage<'_>,
+    tile: ThresholdTile<'_>,
+    config: HalftoneConfig,
 ) -> Result<RasterPage, HalftoneError> {
-    if width == 0 || height == 0 {
+    if image.width == 0 || image.height == 0 {
         return Err(HalftoneError::ZeroDimension);
     }
-    if threshold_width == 0
-        || threshold_height == 0
-        || threshold_width.checked_mul(threshold_height) != Some(thresholds.len())
+    if tile.width == 0
+        || tile.height == 0
+        || tile.width.checked_mul(tile.height) != Some(tile.values.len())
     {
         return Err(HalftoneError::InvalidMatrix);
     }
-    if input_stride < width {
+    if image.stride < image.width {
         return Err(HalftoneError::InputStrideTooSmall);
     }
-    let expected = input_stride
-        .checked_mul(height)
-        .ok_or(HalftoneError::InputLength {
-            expected: usize::MAX,
-            actual: input.len(),
-        })?;
-    if input.len() != expected {
+    let expected = image
+        .stride
+        .checked_mul(image.height)
+        .ok_or(HalftoneError::ZeroDimension)?;
+    if image.data.len() != expected {
         return Err(HalftoneError::InputLength {
             expected,
-            actual: input.len(),
+            actual: image.data.len(),
         });
     }
-
-    if output_alignment == 0 || !output_alignment.is_power_of_two() {
+    if config.output_alignment == 0 || !config.output_alignment.is_power_of_two() {
         return Err(HalftoneError::InvalidOutputAlignment);
     }
-    let packed_stride = width.checked_add(7).ok_or(HalftoneError::ZeroDimension)? / 8;
+
+    let packed_stride = image
+        .width
+        .checked_add(7)
+        .ok_or(HalftoneError::ZeroDimension)?
+        / 8;
     let stride = packed_stride
-        .checked_add(output_alignment - 1)
-        .map(|value| value & !(output_alignment - 1))
+        .checked_add(config.output_alignment - 1)
+        .map(|value| value & !(config.output_alignment - 1))
         .ok_or(HalftoneError::ZeroDimension)?;
     let output_len = stride
-        .checked_mul(height)
+        .checked_mul(image.height)
         .ok_or(HalftoneError::ZeroDimension)?;
     let mut output = vec![0u8; output_len];
 
-    for y in 0..height {
-        let input_row = y * input_stride;
+    for y in 0..image.height {
+        let input_row = y * image.stride;
         let output_row = y * stride;
-        let matrix_y = y % threshold_height;
+        let matrix_y = y % tile.height;
 
-        for x in 0..width {
-            let gray = input[input_row + x];
-            let threshold = thresholds[matrix_y * threshold_width + (x % threshold_width)];
-            let black = match rule {
+        for x in 0..image.width {
+            let gray = image.data[input_row + x];
+            let threshold = tile.values[matrix_y * tile.width + (x % tile.width)];
+            let black = match config.rule {
                 ThresholdRule::DarkerThanThreshold => gray <= threshold,
                 ThresholdRule::InvertedGrayAtLeastThreshold => 255 - gray >= threshold,
             };
@@ -120,9 +137,9 @@ pub fn halftone_gray8(
     }
 
     Ok(RasterPage::from_aligned_rows(
-        width,
-        height,
-        output_alignment,
+        image.width,
+        image.height,
+        config.output_alignment,
         &output,
     )?)
 }
@@ -131,19 +148,37 @@ pub fn halftone_gray8(
 mod tests {
     use super::*;
 
+    fn image(data: &[u8], width: usize, height: usize, stride: usize) -> GrayImage<'_> {
+        GrayImage {
+            data,
+            width,
+            height,
+            stride,
+        }
+    }
+
+    fn tile(values: &[u8], width: usize, height: usize) -> ThresholdTile<'_> {
+        ThresholdTile {
+            values,
+            width,
+            height,
+        }
+    }
+
+    fn config(output_alignment: usize, rule: ThresholdRule) -> HalftoneConfig {
+        HalftoneConfig {
+            output_alignment,
+            rule,
+        }
+    }
+
     #[test]
     fn packs_pixels_msb_first_and_aligns_rows() {
-        let image = [0, 255, 0, 255, 0, 255, 0, 255, 0];
+        let pixels = [0, 255, 0, 255, 0, 255, 0, 255, 0];
         let page = halftone_gray8(
-            &image,
-            9,
-            1,
-            9,
-            &[0],
-            1,
-            1,
-            4,
-            ThresholdRule::DarkerThanThreshold,
+            image(&pixels, 9, 1, 9),
+            tile(&[0], 1, 1),
+            config(4, ThresholdRule::DarkerThanThreshold),
         )
         .unwrap();
 
@@ -153,17 +188,11 @@ mod tests {
 
     #[test]
     fn repeats_threshold_tile_in_both_directions() {
-        let image = [0, 255, 255, 0];
+        let pixels = [0, 255, 255, 0];
         let page = halftone_gray8(
-            &image,
-            2,
-            2,
-            2,
-            &[0, 255],
-            2,
-            1,
-            1,
-            ThresholdRule::DarkerThanThreshold,
+            image(&pixels, 2, 2, 2),
+            tile(&[0, 255], 2, 1),
+            config(1, ThresholdRule::DarkerThanThreshold),
         )
         .unwrap();
 
@@ -172,16 +201,11 @@ mod tests {
 
     #[test]
     fn supports_inverted_gray_rule() {
+        let pixels = [0, 255];
         let page = halftone_gray8(
-            &[0, 255],
-            2,
-            1,
-            2,
-            &[255],
-            1,
-            1,
-            1,
-            ThresholdRule::InvertedGrayAtLeastThreshold,
+            image(&pixels, 2, 1, 2),
+            tile(&[255], 1, 1),
+            config(1, ThresholdRule::InvertedGrayAtLeastThreshold),
         )
         .unwrap();
 
@@ -190,45 +214,28 @@ mod tests {
 
     #[test]
     fn rejects_invalid_input_and_matrix() {
+        let pixels = [0, 0];
         assert_eq!(
             halftone_gray8(
-                &[0, 0],
-                3,
-                1,
-                2,
-                &[0],
-                1,
-                1,
-                1,
-                ThresholdRule::DarkerThanThreshold
+                image(&pixels, 3, 1, 2),
+                tile(&[0], 1, 1),
+                config(1, ThresholdRule::DarkerThanThreshold)
             ),
             Err(HalftoneError::InputStrideTooSmall)
         );
         assert_eq!(
             halftone_gray8(
-                &[0],
-                1,
-                1,
-                1,
-                &[],
-                0,
-                1,
-                1,
-                ThresholdRule::DarkerThanThreshold
+                image(&[0], 1, 1, 1),
+                tile(&[], 0, 1),
+                config(1, ThresholdRule::DarkerThanThreshold)
             ),
             Err(HalftoneError::InvalidMatrix)
         );
         assert_eq!(
             halftone_gray8(
-                &[0],
-                1,
-                1,
-                1,
-                &[0],
-                1,
-                1,
-                0,
-                ThresholdRule::DarkerThanThreshold
+                image(&[0], 1, 1, 1),
+                tile(&[0], 1, 1),
+                config(0, ThresholdRule::DarkerThanThreshold)
             ),
             Err(HalftoneError::InvalidOutputAlignment)
         );
