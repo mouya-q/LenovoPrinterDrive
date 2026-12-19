@@ -1,0 +1,13 @@
+[package]
+name = "lenovo-printer-drive"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+license = "MIT"
+description = "Host-side raster and print-data engine for Lenovo M7206W"
+
+[lib]
+name = "lenovo_printer_drive"
+path = "src/lib.rs"
+
+[dependencies]
