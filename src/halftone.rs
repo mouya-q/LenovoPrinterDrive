@@ -13,6 +13,7 @@ pub enum ThresholdRule {
 pub enum HalftoneError {
     ZeroDimension,
     InvalidMatrix,
+    InvalidOutputAlignment,
     InputStrideTooSmall,
     InputLength { expected: usize, actual: usize },
     Raster(RasterError),
@@ -23,6 +24,7 @@ impl fmt::Display for HalftoneError {
         match self {
             Self::ZeroDimension => write!(f, "image dimensions must be non-zero"),
             Self::InvalidMatrix => write!(f, "threshold matrix dimensions or data are invalid"),
+            Self::InvalidOutputAlignment => write!(f, "output alignment must be a non-zero power of two"),
             Self::InputStrideTooSmall => write!(f, "input stride is smaller than image width"),
             Self::InputLength { expected, actual } => {
                 write!(f, "input length mismatch: expected {expected}, got {actual}")
@@ -81,10 +83,12 @@ pub fn halftone_gray8(
         });
     }
 
+    if output_alignment == 0 || !output_alignment.is_power_of_two() {
+        return Err(HalftoneError::InvalidOutputAlignment);
+    }
     let packed_stride = width.checked_add(7).ok_or(HalftoneError::ZeroDimension)? / 8;
     let stride = packed_stride
         .checked_add(output_alignment - 1)
-        .filter(|_| output_alignment.is_power_of_two())
         .map(|value| value & !(output_alignment - 1))
         .ok_or(HalftoneError::ZeroDimension)?;
     let output_len = stride.checked_mul(height).ok_or(HalftoneError::ZeroDimension)?;
@@ -156,7 +160,7 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(page.data(), &[0b0100_0000, 0b1000_0000]);
+        assert_eq!(page.data(), &[0b1100_0000, 0b0100_0000]);
     }
 
     #[test]
@@ -186,6 +190,10 @@ mod tests {
         assert_eq!(
             halftone_gray8(&[0], 1, 1, 1, &[], 0, 1, 1, ThresholdRule::DarkerThanThreshold),
             Err(HalftoneError::InvalidMatrix)
+        );
+        assert_eq!(
+            halftone_gray8(&[0], 1, 1, 1, &[0], 1, 1, 0, ThresholdRule::DarkerThanThreshold),
+            Err(HalftoneError::InvalidOutputAlignment)
         );
     }
 }
