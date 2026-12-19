@@ -1,0 +1,48 @@
+# Driver research status
+
+## Scope
+
+The target is the Lenovo M7206W. The intended application is local-only printing; cloud accounts, advertising, scanning and unrelated vendor-app features are out of scope.
+
+## Evidence collected from vendor packages
+
+The Linux package contains a CUPS PPD and a model-specific filter chain. The documented host-side path is:
+
+```text
+PDF / PostScript
+    -> PostScript conversion
+    -> Ghostscript 1-bit raster
+    -> model-specific raster filter
+    -> printer data stream
+```
+
+The PPD describes a monochrome device and includes common paper sizes and raster resolutions. The Linux configuration contains media and resolution options. Windows driver configuration indicates manual duplex handling; automatic duplex hardware has not been established. macOS installer metadata includes Bonjour service identifiers, but those identifiers alone do not prove that every corresponding print protocol is implemented by the printer.
+
+## Implementation status
+
+| Area | Status |
+|---|---|
+| Rust crate and CI | Implemented |
+| Checked 1-bit row layout | Implemented |
+| Packed and 4-byte-aligned stride calculations | Implemented |
+| Grayscale halftoning | Not implemented |
+| M9 compression | Not implemented |
+| Vendor output framing | Not implemented |
+| Network discovery and transport | Not implemented |
+| Android PrintService integration | Not implemented |
+
+## Verification requirements
+
+No model-specific byte stream should be sent to a physical printer until all of the following exist:
+
+1. A reproducible input raster fixture.
+2. A reference output captured from the vendor driver for that exact fixture.
+3. A decoder or structural validator for the generated stream.
+4. Byte-for-byte comparison against the reference output.
+5. A controlled physical print test.
+
+Static disassembly can guide implementation, but it is not a substitute for reference-output comparison. Do not infer a network protocol or port from a function name or installer service declaration.
+
+## Reference assets
+
+Vendor installers and proprietary binaries are not committed to this repository. Keep reference fixtures generated from controlled tests small, documented, and free of personal documents or device credentials.
