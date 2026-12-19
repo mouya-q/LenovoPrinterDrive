@@ -192,7 +192,7 @@ mod tests {
     fn rejects_invalid_input_and_matrix() {
         assert_eq!(
             halftone_gray8(
-                &[0],
+                &[0, 0],
                 2,
                 1,
                 2,
