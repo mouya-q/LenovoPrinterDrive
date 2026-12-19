@@ -1,7 +1,9 @@
 #![forbid(unsafe_code)]
 
+pub mod halftone;
 pub mod raster;
 
+pub use halftone::{halftone_gray8, HalftoneError, ThresholdRule};
 pub use raster::{RasterError, RasterLayout, RasterPage};
 
 /// Driver implementation status. Protocol encoding remains intentionally
