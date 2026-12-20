@@ -139,11 +139,11 @@ impl PaperSize {
     /// Other paper sizes are selected through PJL SET PAPER.
     pub const fn pcl_size_command(self) -> Option<&'static [u8]> {
         match self {
-            Self::A4 => Some(b"\\x1b&l4096a26a6d1E"),
-            Self::Letter => Some(b"\\x1b&l4096a2a6d1E"),
-            Self::Legal => Some(b"\\x1b&l4096a3a6d1E"),
-            Self::A5 => Some(b"\\x1b&l4096a25a6d1E"),
-            Self::A6 => Some(b"\\x1b&ll4096a24a6d1E"),
+            Self::A4 => Some(b"\x1b&l4096a26a6d1E"),
+            Self::Letter => Some(b"\x1b&l4096a2a6d1E"),
+            Self::Legal => Some(b"\x1b&l4096a3a6d1E"),
+            Self::A5 => Some(b"\x1b&l4096a25a6d1E"),
+            Self::A6 => Some(b"\x1b&ll4096a24a6d1E"),
             _ => None,
         }
     }
