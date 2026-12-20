@@ -31,7 +31,7 @@ jobs:
         if: runner.os == 'Linux'
         run: cargo clippy --all-targets --locked -- -D warnings
       - name: Build release probe
-        run: cargo build --release --locked --bin m9-probe --bin m7206w-page-probe
+        run: cargo build --release --locked --bin m9-probe --bin m7206w-page-probe --bin m7206w-job-probe
       - name: Upload probe binary
         uses: actions/upload-artifact@v4
         with:
@@ -41,5 +41,7 @@ jobs:
             target/release/m9-probe.exe
             target/release/m7206w-page-probe
             target/release/m7206w-page-probe.exe
+            target/release/m7206w-job-probe
+            target/release/m7206w-job-probe.exe
           if-no-files-found: error
           retention-days: 14
