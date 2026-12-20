@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -96,17 +97,58 @@ private val mediaTypes = listOf(
 @Composable
 fun PrintApp() {
     val context = LocalContext.current
+    val preferences = remember(context) {
+        context.getSharedPreferences("local_print_settings", Context.MODE_PRIVATE)
+    }
     var selectedTab by rememberSaveable { mutableIntStateOf(AppTab.Print.ordinal) }
-    var selectedDocumentUri by rememberSaveable { mutableStateOf<String?>(null) }
-    var selectedDocumentName by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedDocumentUri by rememberSaveable {
+        mutableStateOf(preferences.getString("document_uri", null))
+    }
+    var selectedDocumentName by rememberSaveable {
+        mutableStateOf(preferences.getString("document_name", null))
+    }
     var addressDraft by rememberSaveable { mutableStateOf("") }
-    var savedAddress by rememberSaveable { mutableStateOf<String?>(null) }
+    var savedAddress by rememberSaveable {
+        mutableStateOf(preferences.getString("printer_address", null))
+    }
     var deviceMessage by rememberSaveable { mutableStateOf<String?>(null) }
-    var paperIndex by rememberSaveable { mutableIntStateOf(0) }
-    var resolutionIndex by rememberSaveable { mutableIntStateOf(1) }
-    var mediaIndex by rememberSaveable { mutableIntStateOf(0) }
-    var copies by rememberSaveable { mutableIntStateOf(1) }
-    var tonerSave by rememberSaveable { mutableStateOf(false) }
+    var paperIndex by rememberSaveable {
+        mutableIntStateOf(preferences.getInt("paper_index", 0).coerceIn(paperSizes.indices))
+    }
+    var resolutionIndex by rememberSaveable {
+        mutableIntStateOf(preferences.getInt("resolution_index", 1).coerceIn(resolutions.indices))
+    }
+    var mediaIndex by rememberSaveable {
+        mutableIntStateOf(preferences.getInt("media_index", 0).coerceIn(mediaTypes.indices))
+    }
+    var copies by rememberSaveable {
+        mutableIntStateOf(preferences.getInt("copies", 1).coerceIn(1, 99))
+    }
+    var tonerSave by rememberSaveable {
+        mutableStateOf(preferences.getBoolean("toner_save", false))
+    }
+
+    LaunchedEffect(
+        selectedDocumentUri,
+        selectedDocumentName,
+        savedAddress,
+        paperIndex,
+        resolutionIndex,
+        mediaIndex,
+        copies,
+        tonerSave,
+    ) {
+        preferences.edit()
+            .putString("document_uri", selectedDocumentUri)
+            .putString("document_name", selectedDocumentName)
+            .putString("printer_address", savedAddress)
+            .putInt("paper_index", paperIndex)
+            .putInt("resolution_index", resolutionIndex)
+            .putInt("media_index", mediaIndex)
+            .putInt("copies", copies)
+            .putBoolean("toner_save", tonerSave)
+            .apply()
+    }
 
     val documentPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
