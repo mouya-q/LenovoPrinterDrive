@@ -27,7 +27,8 @@ pub enum PaperSize {
 }
 
 impl PaperSize {
-    pub const ALL: [Self; 28] = [
+    /// Paper sizes with concrete dimensions in the M7206W paperinf file.
+    pub const ALL: [Self; 18] = [
         Self::A4,
         Self::Letter,
         Self::Legal,
@@ -46,16 +47,6 @@ impl PaperSize {
         Self::Photo4x6,
         Self::Dhao,
         Self::You4,
-        Self::Custom(0),
-        Self::Custom(1),
-        Self::Custom(2),
-        Self::Custom(3),
-        Self::Custom(4),
-        Self::Custom(5),
-        Self::Custom(6),
-        Self::Custom(7),
-        Self::Custom(8),
-        Self::Custom(9),
     ];
 
     pub fn driver_name(self) -> String {
@@ -273,22 +264,8 @@ impl PaperSource {
         }
     }
 
-    /// Selector accepted by setSParam at input offset +0x58.
+    /// Canonical source code passed to setSParam and stored at send-settings +0x06.
     pub const fn driver_selector(self) -> u8 {
-        match self {
-            Self::AutoSelect => 0,
-            Self::Manual => 1,
-            Self::MpTray => 2,
-            Self::Tray1 => 3,
-            Self::Tray2 => 4,
-            Self::Tray3 => 5,
-            Self::Tray4 => 6,
-            Self::Tray5 => 7,
-        }
-    }
-
-    /// Value stored in the 32-byte send-settings structure at +0x06.
-    pub const fn begin_send_index(self) -> u8 {
         match self {
             Self::AutoSelect => 0,
             Self::Tray1 => 1,
@@ -301,7 +278,11 @@ impl PaperSource {
         }
     }
 
-    /// PJL source command, if the driver emits one for this source.
+    pub const fn begin_send_index(self) -> u8 {
+        self.driver_selector()
+    }
+
+    /// PJL source command. Manual feed is sent separately as a PCL command.
     pub const fn pjl_command(self) -> Option<&'static [u8]> {
         match self {
             Self::AutoSelect => Some(b"@PJL SET SOURCETRAY = AUTO\n"),
@@ -366,28 +347,40 @@ impl MediaType {
         }
     }
 
-    /// Selector accepted by setSParam at input offset +0x68.
+    /// Canonical zero-based media code passed to setSParam and stored at +0x0E.
     pub const fn driver_selector(self) -> u8 {
         match self {
-            Self::PlainPaper => 1,
-            Self::ThinPaper => 2,
-            Self::ThickPaper => 3,
-            Self::ThickerPaper => 4,
-            Self::BondPaper => 5,
-            Self::Transparencies => 6,
-            Self::Envelopes => 7,
-            Self::EnvelopeThick => 8,
-            Self::EnvelopeThin => 9,
-            Self::Recycled => 10,
+            Self::PlainPaper => 0,
+            Self::ThinPaper => 1,
+            Self::ThickPaper => 2,
+            Self::ThickerPaper => 3,
+            Self::BondPaper => 4,
+            Self::Transparencies => 5,
+            Self::Envelopes => 6,
+            Self::EnvelopeThick => 7,
+            Self::EnvelopeThin => 8,
+            Self::Recycled => 9,
         }
     }
 
-    /// Index stored in the 32-byte send-settings structure at +0x0E.
     pub const fn begin_send_index(self) -> u8 {
-        self.driver_selector() - 1
+        self.driver_selector()
     }
 
-    /// PJL MEDIATYPE value emitted by BeginSendData.
+    /// PJL MEDIATYPE command emitted by BeginSendData.
+    pub const fn pjl_command(self) -> &'static [u8] {
+        match self {
+            Self::PlainPaper | Self::EnvelopeThin => b"@PJL SET MEDIATYPE = REGULAR\n",
+            Self::ThinPaper => b"@PJL SET MEDIATYPE = THIN\n",
+            Self::ThickPaper => b"@PJL SET MEDIATYPE = THICK\n",
+            Self::ThickerPaper | Self::BondPaper => b"@PJL SET MEDIATYPE = THICK2\n",
+            Self::Transparencies => b"@PJL SET MEDIATYPE = TRANSPARENCY\n",
+            Self::Envelopes => b"@PJL SET MEDIATYPE = ENVELOPES\n",
+            Self::EnvelopeThick => b"@PJL SET MEDIATYPE = ENVTHICK\n",
+            Self::Recycled => b"@PJL SET MEDIATYPE = RECYCLED\n",
+        }
+    }
+
     pub const fn pjl_value(self) -> &'static str {
         match self {
             Self::PlainPaper | Self::EnvelopeThin => "REGULAR",
@@ -623,9 +616,13 @@ mod tests {
     #[test]
     fn source_mapping_matches_set_s_param_and_begin_send_data() {
         assert_eq!(PaperSource::AutoSelect.driver_selector(), 0);
-        assert_eq!(PaperSource::Manual.driver_selector(), 1);
-        assert_eq!(PaperSource::MpTray.driver_selector(), 2);
-        assert_eq!(PaperSource::Tray1.driver_selector(), 3);
+        assert_eq!(PaperSource::Tray1.driver_selector(), 1);
+        assert_eq!(PaperSource::Tray2.driver_selector(), 2);
+        assert_eq!(PaperSource::Tray3.driver_selector(), 3);
+        assert_eq!(PaperSource::Tray4.driver_selector(), 4);
+        assert_eq!(PaperSource::Tray5.driver_selector(), 5);
+        assert_eq!(PaperSource::Manual.driver_selector(), 6);
+        assert_eq!(PaperSource::MpTray.driver_selector(), 7);
         assert_eq!(PaperSource::Tray1.begin_send_index(), 1);
         assert_eq!(PaperSource::Manual.begin_send_index(), 6);
         assert_eq!(PaperSource::MpTray.begin_send_index(), 7);
@@ -650,8 +647,8 @@ mod tests {
                 PaperSource::AutoSelect,
             ]
         );
-        assert_eq!(PaperSource::Tray4.driver_selector(), 6);
-        assert_eq!(PaperSource::Tray5.driver_selector(), 7);
+        assert_eq!(PaperSource::Tray4.driver_selector(), 4);
+        assert_eq!(PaperSource::Tray5.driver_selector(), 5);
     }
 
     #[test]
@@ -677,8 +674,15 @@ mod tests {
 
     #[test]
     fn media_mapping_matches_vendor_pjl_table() {
-        assert_eq!(MediaType::PlainPaper.driver_selector(), 1);
+        assert_eq!(MediaType::PlainPaper.driver_selector(), 0);
         assert_eq!(MediaType::PlainPaper.begin_send_index(), 0);
+        assert_eq!(MediaType::Recycled.driver_selector(), 9);
+        assert_eq!(MediaType::EnvelopeThin.begin_send_index(), 8);
+        assert_eq!(
+            MediaType::EnvelopeThin.pjl_command(),
+            b"@PJL SET MEDIATYPE = REGULAR
+"
+        );
         assert_eq!(MediaType::ThinPaper.pjl_value(), "THIN");
         assert_eq!(MediaType::ThickPaper.pjl_value(), "THICK");
         assert_eq!(MediaType::ThickerPaper.pjl_value(), "THICK2");
@@ -695,7 +699,7 @@ mod tests {
 
     #[test]
     fn driver_option_lists_have_expected_sizes() {
-        assert_eq!(PaperSize::ALL.len(), 28);
+        assert_eq!(PaperSize::ALL.len(), 18);
         assert_eq!(PrintResolution::ALL.len(), 5);
         assert_eq!(PaperSource::ALL.len(), 6);
         assert_eq!(MediaType::ALL.len(), 10);
