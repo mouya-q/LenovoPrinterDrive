@@ -424,8 +424,8 @@ mod tests {
         .unwrap();
 
         assert!(output.starts_with(UEL_PJL));
-        assert!(output.windows(8).any(|part| part == b"\\x1b*b1030m"));
-        assert!(output.windows(6).any(|part| part == b"1030M\\x0C"));
+        assert!(output.windows(8).any(|part| part == b"\x1b*b1030m"));
+        assert!(output.windows(6).any(|part| part == b"1030M\x0C"));
         assert!(output.windows(JOB_END.len()).any(|part| part == JOB_END));
         assert!(output.ends_with(UEL_PJL));
     }
