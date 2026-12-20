@@ -60,40 +60,40 @@ internal fun rememberSystemPrinterPicker(
         {
             if (manager == null) {
                 latestOnStatus(
-                    "Printer discovery is unavailable. Check the app's network permission or enter the address manually.",
+                    "无法使用打印机发现服务，请检查网络权限或手动输入地址。",
                 )
             } else if (!supportsSystemPrinterPicker()) {
                 latestOnStatus(
-                    "The system printer picker is unavailable. Enter the printer address manually.",
+                    "当前系统不支持打印机选择器，请手动输入打印机地址。",
                 )
             } else if (activeCallback != null) {
-                latestOnStatus("The printer picker is already open.")
+                latestOnStatus("打印机选择器已打开。")
             } else {
                 val selectionMade = AtomicBoolean(false)
                 val callback = object : NsdManager.ServiceInfoCallback {
                     override fun onServiceInfoCallbackRegistrationFailed(errorCode: Int) {
                         activeCallback = null
-                        latestOnStatus("Printer discovery failed (" + errorCode + ").")
+                        latestOnStatus("打印机发现失败（" + errorCode + "）。")
                     }
 
                     override fun onServiceInfoCallbackUnregistered() {
                         activeCallback = null
                         if (!selectionMade.get()) {
-                            latestOnStatus("Printer selection cancelled.")
+                            latestOnStatus("已取消选择打印机。")
                         }
                     }
 
                     override fun onServiceLost() = Unit
 
                     override fun onServiceLost(serviceInfo: NsdServiceInfo) {
-                        latestOnStatus("The selected printer service is no longer available.")
+                        latestOnStatus("所选打印机服务已不可用。")
                     }
 
                     override fun onServiceUpdated(serviceInfo: NsdServiceInfo) {
                         val address = serviceInfo.hostAddresses.firstOrNull()?.hostAddress
                         if (address.isNullOrBlank()) {
                             latestOnStatus(
-                                "The selected service did not provide an IP address.",
+                                "所选服务未提供 IP 地址。",
                             )
                             return
                         }
@@ -108,13 +108,13 @@ internal fun rememberSystemPrinterPicker(
                             ),
                         )
                         latestOnStatus(
-                            "Service selected. Connection and print protocol have not been tested.",
+                            "已选择服务，尚未测试连接和打印协议。",
                         )
                     }
                 }
 
                 activeCallback = callback
-                latestOnStatus("Choose a printer in the Android system picker.")
+                latestOnStatus("请在 Android 系统选择器中选择打印机。")
                 runCatching {
                     val request = DiscoveryRequest.Builder(PRINTER_SERVICE_TYPE)
                         .setFlags(DiscoveryRequest.FLAG_SHOW_PICKER)
@@ -127,7 +127,7 @@ internal fun rememberSystemPrinterPicker(
                 }.onFailure { failure ->
                     activeCallback = null
                     latestOnStatus(
-                        "Could not open printer discovery: " + failure.message.orEmpty(),
+                        "无法打开打印机发现服务：" + failure.message.orEmpty(),
                     )
                 }
             }
