@@ -6,7 +6,8 @@
 //! vendor-driver run and printed on a physical M7206W.
 
 use crate::command::{PCL_RESET, PJL_ENTER_PCL, UEL_PJL};
-use crate::settings::{DuplexMode, PrintResolution, PrintSettings, SettingsError};
+use crate::page::{M7206wPageWriter, PageError, RowMarkerMode};
+use crate::settings::{PrintResolution, PrintSettings, SettingsError};
 use std::fmt;
 
 const JOB_NAME: &[u8] = b"@PJL JOB NAME=\"Linux print job\"\n";
@@ -75,19 +76,34 @@ impl Default for DriverFlags {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum JobError {
     InvalidFlags,
+    EmptyRaster,
+    InvalidRasterStride { stride: usize, length: usize },
     Settings(SettingsError),
+    Page(PageError),
 }
 
 impl fmt::Display for JobError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidFlags => write!(f, "driver flags must contain exactly 16 ASCII digits"),
+            Self::EmptyRaster => write!(f, "raster input must contain at least one row"),
+            Self::InvalidRasterStride { stride, length } => write!(
+                f,
+                "raster byte length {length} is not a multiple of row stride {stride}"
+            ),
             Self::Settings(error) => write!(f, "{error}"),
+            Self::Page(error) => write!(f, "{error}"),
         }
     }
 }
 
 impl std::error::Error for JobError {}
+
+impl From<PageError> for JobError {
+    fn from(value: PageError) -> Self {
+        Self::Page(value)
+    }
+}
 
 impl From<SettingsError> for JobError {
     fn from(value: SettingsError) -> Self {
@@ -234,6 +250,40 @@ fn append_pcl_resolution(output: &mut Vec<u8>, resolution: PrintResolution) {
     }
 }
 
+
+/// Builds one complete experimental M7206W page job from fixed-width 1-bit rows.
+///
+/// This combines PJL/PCL setup, rawtobr3 raster mode and data blocks, and the
+/// job footer. It remains a reference-development function; paper-size PCL
+/// descriptors are not yet reproduced.
+pub fn assemble_page_job(
+    settings: PrintSettings,
+    flags: DriverFlags,
+    row_bytes: usize,
+    rows: &[u8],
+    marker_mode: RowMarkerMode,
+) -> Result<Vec<u8>, JobError> {
+    settings.validate()?;
+    if row_bytes == 0 || rows.len() % row_bytes != 0 {
+        return Err(JobError::InvalidRasterStride {
+            stride: row_bytes,
+            length: rows.len(),
+        });
+    }
+    if rows.is_empty() {
+        return Err(JobError::EmptyRaster);
+    }
+
+    let mut output = build_job_preamble(settings, flags)?;
+    let mut page = M7206wPageWriter::new(row_bytes, marker_mode)?;
+    for row in rows.chunks_exact(row_bytes) {
+        page.push_row(row)?;
+    }
+    output.extend_from_slice(&page.finish()?);
+    append_job_footer(&mut output, flags);
+    Ok(output)
+}
+
 /// Appends the rawtobr3 end-of-job UEL sequence.
 ///
 /// The original filter emits the EOJ record when the low bit of its first
@@ -260,11 +310,11 @@ mod tests {
         .unwrap();
 
         assert!(output.starts_with(UEL_PJL));
-        assert!(output.windows(27).any(|part| part == b"@PJL SET RESOLUTION = 600\n"));
-        assert!(output.windows(26).any(|part| part == b"@PJL SET ECONOMODE = OFF\n"));
-        assert!(output.windows(29).any(|part| part == b"@PJL SET SOURCETRAY = TRAY1\n"));
+        assert!(output.windows(26).any(|part| part == b"@PJL SET RESOLUTION = 600\n"));
+        assert!(output.windows(25).any(|part| part == b"@PJL SET ECONOMODE = OFF\n"));
+        assert!(output.windows(28).any(|part| part == b"@PJL SET SOURCETRAY = TRAY1\n"));
         assert!(output.windows(29).any(|part| part == b"@PJL SET MEDIATYPE = REGULAR\n"));
-        assert!(output.ends_with(PCL_RESET) == false);
+        assert!(!output.ends_with(PCL_RESET));
         assert!(output.windows(2).any(|part| part == b"\x1bE"));
     }
 
@@ -293,7 +343,7 @@ mod tests {
 
     #[test]
     fn custom_flags_change_the_resolution_options() {
-        let flags = DriverFlags::parse("0100000000000000").unwrap();
+        let flags = DriverFlags::parse("0300000000000000").unwrap();
         let output = build_job_preamble(
             PrintSettings::default(),
             flags,
@@ -316,7 +366,7 @@ mod tests {
         };
         let output = build_job_preamble(settings, DriverFlags::default()).unwrap();
 
-        assert!(output.windows(26).any(|part| part == b"@PJL SET ECONOMODE = ON\n"));
+        assert!(output.windows(24).any(|part| part == b"@PJL SET ECONOMODE = ON\n"));
         assert!(output.windows(24).any(|part| part == b"@PJL SET TIMEOUTSLEEP=5\n"));
         assert!(output.windows(5).any(|part| part == b"\x1b&l2H"));
         assert!(output.windows(5).any(|part| part == b"\x1b&l3X"));
@@ -334,6 +384,59 @@ mod tests {
         append_job_footer(&mut odd, DriverFlags::parse("1000000000000000").unwrap());
         assert!(!odd.windows(JOB_END.len()).any(|part| part == JOB_END));
         assert!(odd.ends_with(UEL_PJL));
+    }
+
+    #[test]
+    fn assembles_a_complete_experimental_page_job() {
+        let rows = [0x80, 0x40, 0x20];
+        let output = assemble_page_job(
+            PrintSettings::default(),
+            DriverFlags::default(),
+            1,
+            &rows,
+            RowMarkerMode::Standard,
+        )
+        .unwrap();
+
+        assert!(output.starts_with(UEL_PJL));
+        assert!(output.windows(8).any(|part| part == b"\\x1b*b1030m"));
+        assert!(output.windows(6).any(|part| part == b"1030M\\x0C"));
+        assert!(output.windows(JOB_END.len()).any(|part| part == JOB_END));
+        assert!(output.ends_with(UEL_PJL));
+    }
+
+    #[test]
+    fn rejects_unaligned_or_empty_raster_input() {
+        assert_eq!(
+            assemble_page_job(
+                PrintSettings::default(),
+                DriverFlags::default(),
+                0,
+                &[0x80],
+                RowMarkerMode::Standard,
+            ),
+            Err(JobError::InvalidRasterStride { stride: 0, length: 1 })
+        );
+        assert_eq!(
+            assemble_page_job(
+                PrintSettings::default(),
+                DriverFlags::default(),
+                2,
+                &[0x80],
+                RowMarkerMode::Standard,
+            ),
+            Err(JobError::InvalidRasterStride { stride: 2, length: 1 })
+        );
+        assert_eq!(
+            assemble_page_job(
+                PrintSettings::default(),
+                DriverFlags::default(),
+                2,
+                &[],
+                RowMarkerMode::Standard,
+            ),
+            Err(JobError::EmptyRaster)
+        );
     }
 
     #[test]
