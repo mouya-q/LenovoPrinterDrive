@@ -253,17 +253,10 @@ mod tests {
     #[test]
     fn android_halftone_rejects_unbounded_buffer_requests() {
         assert!(halftone_android_rows(vec![0], 1, 1, 1, vec![0], 1, 1, 32).is_err());
-        assert!(halftone_android_rows(
-            vec![0],
-            100_000_000,
-            1,
-            100_000_000,
-            vec![0],
-            1,
-            1,
-            4,
-        )
-        .is_err());
+        assert!(
+            halftone_android_rows(vec![0], 100_000_000, 1, 100_000_000, vec![0], 1, 1, 4,)
+                .is_err()
+        );
     }
 
     #[test]
