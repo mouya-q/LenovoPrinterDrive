@@ -2,26 +2,26 @@ use lenovo_printer_drive::m9::encode_row_delta;
 use std::env;
 use std::error::Error;
 use std::fs;
+use std::io;
 use std::path::PathBuf;
 use std::process::ExitCode;
+
+const USAGE: &str =
+    "usage: m9-probe <reference-row.bin> <current-row.bin> <encoded-row.bin>";
+
+fn usage_error() -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, USAGE)
+}
 
 fn run() -> Result<(), Box<dyn Error>> {
     let mut args = env::args_os();
     let _program = args.next();
 
-    let reference_path = args.next().map(PathBuf::from).ok_or(
-        "usage: m9-probe <reference-row.bin> <current-row.bin> <encoded-row.bin>",
-    )?;
-    let current_path = args.next().map(PathBuf::from).ok_or(
-        "usage: m9-probe <reference-row.bin> <current-row.bin> <encoded-row.bin>",
-    )?;
-    let output_path = args.next().map(PathBuf::from).ok_or(
-        "usage: m9-probe <reference-row.bin> <current-row.bin> <encoded-row.bin>",
-    )?;
+    let reference_path = args.next().map(PathBuf::from).ok_or_else(usage_error)?;
+    let current_path = args.next().map(PathBuf::from).ok_or_else(usage_error)?;
+    let output_path = args.next().map(PathBuf::from).ok_or_else(usage_error)?;
     if args.next().is_some() {
-        return Err(
-            "usage: m9-probe <reference-row.bin> <current-row.bin> <encoded-row.bin>".into(),
-        );
+        return Err(usage_error().into());
     }
 
     let reference = fs::read(&reference_path)?;
