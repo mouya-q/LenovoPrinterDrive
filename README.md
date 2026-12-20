@@ -9,8 +9,9 @@ The project is being built from the vendor Linux, Windows, macOS and Android dri
 - Rust library scaffold and CI build.
 - Checked 1-bit raster layout helpers, canonical padding, blank-row checks and visible-pixel inversion.
 - Generic 8-bit grayscale ordered dithering with explicit threshold tiles.
-- An experimental M9 row-delta encoder/decoder with round-trip tests; comparison against captured M7206W driver output is still required.
-- Model-specific page framing and network transport are not implemented.
+- An experimental M9 row-delta encoder/decoder with internal round-trip tests; vendor byte comparison is pending.
+- Linux rawtobr3 data-block framing, 16 KiB buffering and page mode commands are implemented from the target ELF disassembly.
+- The framing layer is not yet integrated with the M9 page encoder. Network discovery and transport are not implemented.
 - Network discovery and transport are not enabled until the printer's actual service records and data path are verified.
 
 ## Build
@@ -28,7 +29,7 @@ GitHub Actions builds the experimental M9 probe for Linux x86_64, Windows x64 an
 
 ## Design
 
-The implementation separates page rendering, raster preprocessing, model-specific encoding, output framing and network transport. This keeps unverified protocol assumptions out of the transport layer.
+The implementation separates page rendering, raster preprocessing, row compression, Linux output framing and network transport. The M9 codec remains experimental until compared with vendor output; Android's outer container is a separate implementation.
 
 ## License
 
