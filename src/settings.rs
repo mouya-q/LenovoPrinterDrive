@@ -166,7 +166,6 @@ impl PrintResolution {
         Self::Dpi1200,
         Self::Hq1200A,
         Self::Hq1200B,
-        Self::Dpi600x300,
     ];
 
     pub const fn driver_name(self) -> &'static str {
@@ -199,6 +198,7 @@ impl PrintResolution {
             Self::Dpi300 => (width / 2, height / 2),
             Self::Dpi600 => (width, height),
             Self::Dpi1200 | Self::Hq1200A | Self::Hq1200B => (width * 2, height * 2),
+            Self::Dpi600x300 => (width, height / 2),
         }
     }
 
@@ -251,15 +251,13 @@ pub enum PaperSource {
 }
 
 impl PaperSource {
-    pub const ALL: [Self; 8] = [
-        Self::AutoSelect,
+    pub const ALL: [Self; 6] = [
         Self::Manual,
-        Self::MpTray,
         Self::Tray1,
         Self::Tray2,
         Self::Tray3,
-        Self::Tray4,
-        Self::Tray5,
+        Self::MpTray,
+        Self::AutoSelect,
     ];
 
     pub const fn driver_name(self) -> &'static str {
@@ -638,6 +636,45 @@ mod tests {
         );
     }
 
+
+    #[test]
+    fn only_m7206w_selectable_sources_are_exposed() {
+        assert_eq!(
+            PaperSource::ALL,
+            [
+                PaperSource::Manual,
+                PaperSource::Tray1,
+                PaperSource::Tray2,
+                PaperSource::Tray3,
+                PaperSource::MpTray,
+                PaperSource::AutoSelect,
+            ]
+        );
+        assert_eq!(PaperSource::Tray4.driver_selector(), 6);
+        assert_eq!(PaperSource::Tray5.driver_selector(), 7);
+    }
+
+    #[test]
+    fn pjl_and_manual_feed_commands_use_real_control_bytes() {
+        assert_eq!(
+            PaperSource::Tray1.pjl_command(),
+            Some(&b"@PJL SET SOURCETRAY = TRAY1\n"[..])
+        );
+        assert_eq!(
+            PaperSource::Manual.manual_feed_pcl_command(),
+            Some(&b"\x1b&l2H"[..])
+        );
+    }
+
+    #[test]
+    fn 600_by_300_internal_mode_has_asymmetric_geometry() {
+        assert_eq!(
+            PrintResolution::Dpi600x300.raster_dimensions(PaperSize::A4),
+            (4961, 3508)
+        );
+        assert!(!PrintResolution::ALL.contains(&PrintResolution::Dpi600x300));
+    }
+
     #[test]
     fn media_mapping_matches_vendor_pjl_table() {
         assert_eq!(MediaType::PlainPaper.driver_selector(), 1);
@@ -659,8 +696,8 @@ mod tests {
     #[test]
     fn driver_option_lists_have_expected_sizes() {
         assert_eq!(PaperSize::ALL.len(), 28);
-        assert_eq!(PrintResolution::ALL.len(), 6);
-        assert_eq!(PaperSource::ALL.len(), 8);
+        assert_eq!(PrintResolution::ALL.len(), 5);
+        assert_eq!(PaperSource::ALL.len(), 6);
         assert_eq!(MediaType::ALL.len(), 10);
     }
 }
