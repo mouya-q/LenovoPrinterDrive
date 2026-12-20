@@ -32,7 +32,6 @@ impl PaperSize {
         Self::A4,
         Self::Letter,
         Self::Legal,
-        Self::Folio,
         Self::Executive,
         Self::A5,
         Self::A6,
@@ -43,10 +42,11 @@ impl PaperSize {
         Self::Dl,
         Self::Com10,
         Self::Monarch,
-        Self::Postcard,
         Self::Photo4x6,
+        Self::Postcard,
         Self::Dhao,
         Self::You4,
+        Self::Folio,
     ];
 
     pub fn driver_name(self) -> String {
@@ -215,15 +215,9 @@ impl PrintResolution {
     }
 
     /// Value written to the internal sParam resolution field by setSParam.
+    /// One-based index returned by brprintconflsr3::getParamResolution.
     pub const fn begin_send_mode(self) -> u8 {
-        match self {
-            Self::Dpi300 => 1,
-            Self::Dpi600 => 2,
-            Self::Dpi1200 => 4,
-            Self::Hq1200A => 3,
-            Self::Hq1200B => 5,
-            Self::Dpi600x300 => 6,
-        }
+        self.linux_resolution_index()
     }
 }
 
@@ -264,8 +258,22 @@ impl PaperSource {
         }
     }
 
-    /// Canonical source code passed to setSParam and stored at send-settings +0x06.
+    /// One-based index returned by brprintconflsr3::getParamPaperSource.
     pub const fn driver_selector(self) -> u8 {
+        match self {
+            Self::Manual => 1,
+            Self::MpTray => 2,
+            Self::Tray1 => 3,
+            Self::Tray2 => 4,
+            Self::Tray3 => 5,
+            Self::Tray4 => 6,
+            Self::Tray5 => 7,
+            Self::AutoSelect => 8,
+        }
+    }
+
+    /// Internal source code consumed by rawtobr3::BeginSendData.
+    pub const fn begin_send_index(self) -> u8 {
         match self {
             Self::AutoSelect => 0,
             Self::Tray1 => 1,
@@ -278,11 +286,7 @@ impl PaperSource {
         }
     }
 
-    pub const fn begin_send_index(self) -> u8 {
-        self.driver_selector()
-    }
-
-    /// PJL source command. Manual feed is sent separately as a PCL command.
+    /// PJL source command emitted for this source. Manual feed uses a PCL command.
     pub const fn pjl_command(self) -> Option<&'static [u8]> {
         match self {
             Self::AutoSelect => Some(b"@PJL SET SOURCETRAY = AUTO\n"),
@@ -347,24 +351,25 @@ impl MediaType {
         }
     }
 
-    /// Canonical zero-based media code passed to setSParam and stored at +0x0E.
+    /// One-based index returned by brprintconflsr3::getParamMedia.
     pub const fn driver_selector(self) -> u8 {
         match self {
-            Self::PlainPaper => 0,
-            Self::ThinPaper => 1,
-            Self::ThickPaper => 2,
-            Self::ThickerPaper => 3,
-            Self::BondPaper => 4,
-            Self::Transparencies => 5,
-            Self::Envelopes => 6,
-            Self::EnvelopeThick => 7,
-            Self::EnvelopeThin => 8,
-            Self::Recycled => 9,
+            Self::PlainPaper => 1,
+            Self::ThinPaper => 2,
+            Self::ThickPaper => 3,
+            Self::ThickerPaper => 4,
+            Self::BondPaper => 5,
+            Self::Transparencies => 6,
+            Self::Envelopes => 7,
+            Self::EnvelopeThick => 8,
+            Self::EnvelopeThin => 9,
+            Self::Recycled => 10,
         }
     }
 
+    /// Zero-based media index consumed by rawtobr3::BeginSendData.
     pub const fn begin_send_index(self) -> u8 {
-        self.driver_selector()
+        self.driver_selector() - 1
     }
 
     /// PJL MEDIATYPE command emitted by BeginSendData.
@@ -607,25 +612,28 @@ mod tests {
     fn resolution_mapping_matches_set_s_param() {
         assert_eq!(PrintResolution::Dpi300.begin_send_mode(), 1);
         assert_eq!(PrintResolution::Dpi600.begin_send_mode(), 2);
-        assert_eq!(PrintResolution::Dpi1200.begin_send_mode(), 4);
-        assert_eq!(PrintResolution::Hq1200A.begin_send_mode(), 3);
+        assert_eq!(PrintResolution::Dpi1200.begin_send_mode(), 3);
+        assert_eq!(PrintResolution::Hq1200A.begin_send_mode(), 4);
         assert_eq!(PrintResolution::Hq1200B.begin_send_mode(), 5);
         assert_eq!(PrintResolution::Dpi600x300.begin_send_mode(), 6);
     }
 
     #[test]
     fn source_mapping_matches_set_s_param_and_begin_send_data() {
-        assert_eq!(PaperSource::AutoSelect.driver_selector(), 0);
-        assert_eq!(PaperSource::Tray1.driver_selector(), 1);
-        assert_eq!(PaperSource::Tray2.driver_selector(), 2);
-        assert_eq!(PaperSource::Tray3.driver_selector(), 3);
-        assert_eq!(PaperSource::Tray4.driver_selector(), 4);
-        assert_eq!(PaperSource::Tray5.driver_selector(), 5);
-        assert_eq!(PaperSource::Manual.driver_selector(), 6);
-        assert_eq!(PaperSource::MpTray.driver_selector(), 7);
-        assert_eq!(PaperSource::Tray1.begin_send_index(), 1);
+        assert_eq!(PaperSource::Manual.driver_selector(), 1);
+        assert_eq!(PaperSource::MpTray.driver_selector(), 2);
+        assert_eq!(PaperSource::Tray1.driver_selector(), 3);
+        assert_eq!(PaperSource::Tray2.driver_selector(), 4);
+        assert_eq!(PaperSource::Tray3.driver_selector(), 5);
+        assert_eq!(PaperSource::Tray4.driver_selector(), 6);
+        assert_eq!(PaperSource::Tray5.driver_selector(), 7);
+        assert_eq!(PaperSource::AutoSelect.driver_selector(), 8);
         assert_eq!(PaperSource::Manual.begin_send_index(), 6);
         assert_eq!(PaperSource::MpTray.begin_send_index(), 7);
+        assert_eq!(PaperSource::Tray1.begin_send_index(), 1);
+        assert_eq!(PaperSource::Tray2.begin_send_index(), 2);
+        assert_eq!(PaperSource::Tray3.begin_send_index(), 3);
+        assert_eq!(PaperSource::AutoSelect.begin_send_index(), 0);
         assert_eq!(PaperSource::Manual.pjl_command(), None);
         assert_eq!(
             PaperSource::Manual.manual_feed_pcl_command(),
@@ -646,8 +654,8 @@ mod tests {
                 PaperSource::AutoSelect,
             ]
         );
-        assert_eq!(PaperSource::Tray4.driver_selector(), 4);
-        assert_eq!(PaperSource::Tray5.driver_selector(), 5);
+        assert_eq!(PaperSource::Tray4.driver_selector(), 6);
+        assert_eq!(PaperSource::Tray5.driver_selector(), 7);
     }
 
     #[test]
@@ -673,9 +681,10 @@ mod tests {
 
     #[test]
     fn media_mapping_matches_vendor_pjl_table() {
-        assert_eq!(MediaType::PlainPaper.driver_selector(), 0);
+        assert_eq!(MediaType::PlainPaper.driver_selector(), 1);
         assert_eq!(MediaType::PlainPaper.begin_send_index(), 0);
-        assert_eq!(MediaType::Recycled.driver_selector(), 9);
+        assert_eq!(MediaType::Recycled.driver_selector(), 10);
+        assert_eq!(MediaType::EnvelopeThin.driver_selector(), 9);
         assert_eq!(MediaType::EnvelopeThin.begin_send_index(), 8);
         assert_eq!(
             MediaType::EnvelopeThin.pjl_command(),
