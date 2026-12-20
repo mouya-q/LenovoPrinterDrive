@@ -133,7 +133,7 @@ private fun loadPdfPreview(context: Context, uri: Uri): DocumentPreview {
     val descriptor = context.contentResolver.openFileDescriptor(uri, "r")
         ?: error("Cannot open document")
 
-    descriptor.use { parcelFileDescriptor: ParcelFileDescriptor ->
+    return descriptor.use { parcelFileDescriptor: ParcelFileDescriptor ->
         PdfRenderer(parcelFileDescriptor).use { renderer ->
             require(renderer.pageCount > 0) { "PDF has no pages" }
             renderer.openPage(0).use { page ->
