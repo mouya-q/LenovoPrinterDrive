@@ -112,7 +112,7 @@ fun PrintApp() {
         mutableStateOf(preferences.getString("printer_address", null))
     }
     var deviceMessage by rememberSaveable { mutableStateOf<String?>(null) }
-    var discoveryMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var discoveryMessage by remember { mutableStateOf<String?>(null) }
     var discoveredPrinter by remember { mutableStateOf<PrinterServiceSelection?>(null) }
     var paperIndex by rememberSaveable {
         mutableIntStateOf(preferences.getInt("paper_index", 0).coerceIn(paperSizes.indices))
@@ -595,9 +595,9 @@ private fun DevicesScreen(
             modifier = Modifier.fillMaxWidth().padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text("Manual address setup", style = MiuixTheme.textStyles.title2)
+            Text("Transport", style = MiuixTheme.textStyles.title2)
             Text(
-                text = "Discovery and connection checks are not enabled yet. Saving an address only stores it in the current app state.",
+                text = "A selected service or saved address has not been tested. The print transport is still disabled; no job is sent.",
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
