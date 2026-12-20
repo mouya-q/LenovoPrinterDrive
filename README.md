@@ -19,6 +19,21 @@ The project is being built from the vendor Linux, Windows, macOS and Android dri
 
 The `:androidApp` module uses Compose Miuix. It currently provides local PDF/image selection and preview, persisted device address and print options, and a print queue placeholder. Actual printing stays disabled until the raster/JNI and network transport path is validated against the vendor driver.
 
+## Android native bridge
+
+The `android-native` crate exposes the Rust experimental page-job builder through JNI. Its host tests check UI option indices and invalid input handling. Android CI cross-compiles the arm64-v8a library, checks the JNI export, packages it into the debug APK, and verifies the APK entry.
+
+The bridge currently accepts fixed-width 1-bit rows and returns an experimental PJL/PCL/raster stream. It is not yet connected to the Print button and does not open a printer connection.
+
+To build locally with the Android NDK installed:
+
+```sh
+rustup target add aarch64-linux-android
+cargo install cargo-ndk --locked
+CARGO_NDK_PLATFORM=24 cargo ndk -t arm64-v8a -o androidApp/src/main/jniLibs build --release --manifest-path android-native/Cargo.toml
+./gradlew :androidApp:assembleDebug
+```
+
 ## Build
 
 ```sh
