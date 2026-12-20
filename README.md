@@ -17,7 +17,7 @@ The project is being built from the vendor Linux, Windows, macOS and Android dri
 
 ## Android app
 
-The `:androidApp` module uses Compose Miuix. It currently provides local PDF/image selection and preview, persisted device address and print options, and a print queue placeholder. Actual printing stays disabled until the raster/JNI and network transport path is validated against the vendor driver.
+The `:androidApp` module uses Compose Miuix. It provides local PDF/image selection and preview, persisted print options, manual address entry and an Android system printer-service picker. Discovery is not a connection test; the print button stays disabled until the raster/JNI and transport path are validated. See [Android discovery](docs/ANDROID_DISCOVERY.md).
 
 ## Android native bridge
 
