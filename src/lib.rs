@@ -1,10 +1,12 @@
 #![forbid(unsafe_code)]
 
+pub mod framing;
 pub mod halftone;
 /// Experimental row codec. It is not validated for direct printer output.
 pub mod m9;
 pub mod raster;
 
+pub use framing::{encode_data_block, page_trailer, FramingError, RawTobr3Framer};
 pub use halftone::{
     halftone_gray8, GrayImage, HalftoneConfig, HalftoneError, ThresholdRule, ThresholdTile,
 };
