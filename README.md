@@ -20,7 +20,7 @@ The project is being built from the vendor Linux, Windows, macOS and Android dri
 cargo test --all-targets
 cargo clippy --all-targets -- -D warnings
 cargo fmt --all -- --check
-cargo build --release --bin m9-probe --bin m7206w-page-probe
+cargo build --release --bin m9-probe --bin m7206w-page-probe --bin m7206w-job-probe
 ```
 
 ## Halftone implementation
@@ -41,9 +41,19 @@ cargo run --release --bin m7206w-page-probe -- 624 page-600dpi.bin page-stream.b
 
 The default marker mode is `standard`; `zero-before-odd` and `zero-after` expose two mode-specific row marker patterns recovered from the Linux filter. The generated stream contains raster mode entry, framed row records and the page trailer. It does not contain the job's paper, media or resolution setup commands.
 
+## Complete job probe
+
+The full-job probe uses the M7206W default setup (A4, 600 dpi, Tray1, plain paper, one copy) and accepts the same fixed-width 1-bit row input:
+
+```sh
+cargo run --release --bin m7206w-job-probe -- 624 page-600dpi.bin job-stream.bin
+```
+
+It generates a PJL/PCL preamble, raster page, and job footer. This is an experimental assembly path; paper commands, M9 rows and framing still require comparison with a captured vendor output before any physical print test.
+
 ## CI artifacts
 
-GitHub Actions builds the experimental M9 probe for Linux x86_64, Windows x64 and macOS ARM64. The probe accepts two raw row files (reference and current) and writes the encoded row. It is a reverse-engineering test utility, not a complete printer driver or a tool for sending jobs to a printer. Artifacts are attached to each successful [Rust CI run](https://github.com/mouya-q/LenovoPrinterDrive/actions).
+GitHub Actions builds the M9 row probe, page-stream probe and full-job probe for Linux x86_64, Windows x64 and macOS ARM64. These are reverse-engineering utilities, not a release print driver or tools for sending jobs directly to a printer. Artifacts are attached to each successful [Rust CI run](https://github.com/mouya-q/LenovoPrinterDrive/actions).
 
 ## Design
 
