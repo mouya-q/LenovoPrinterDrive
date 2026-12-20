@@ -3,3 +3,6 @@
 .vscode/
 .DS_Store
 *.log
+
+# Generated Android native libraries
+/androidApp/src/main/jniLibs/
