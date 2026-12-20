@@ -680,8 +680,7 @@ mod tests {
         assert_eq!(MediaType::EnvelopeThin.begin_send_index(), 8);
         assert_eq!(
             MediaType::EnvelopeThin.pjl_command(),
-            b"@PJL SET MEDIATYPE = REGULAR
-"
+            b"@PJL SET MEDIATYPE = REGULAR\n"
         );
         assert_eq!(MediaType::ThinPaper.pjl_value(), "THIN");
         assert_eq!(MediaType::ThickPaper.pjl_value(), "THICK");
