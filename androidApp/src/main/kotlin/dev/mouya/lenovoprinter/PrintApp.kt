@@ -112,6 +112,8 @@ fun PrintApp() {
         mutableStateOf(preferences.getString("printer_address", null))
     }
     var deviceMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var discoveryMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var discoveredPrinter by remember { mutableStateOf<PrinterServiceSelection?>(null) }
     var paperIndex by rememberSaveable {
         mutableIntStateOf(preferences.getInt("paper_index", 0).coerceIn(paperSizes.indices))
     }
@@ -149,6 +151,14 @@ fun PrintApp() {
             .putBoolean("toner_save", tonerSave)
             .apply()
     }
+
+    val discoverPrinter = rememberSystemPrinterPicker(
+        onSelected = {
+            discoveredPrinter = it
+            discoveryMessage = "Service selected. Connection has not been tested."
+        },
+        onStatus = { discoveryMessage = it },
+    )
 
     val documentPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -217,6 +227,7 @@ fun PrintApp() {
                     hasDocument = selectedDocumentUri != null,
                     documentUri = selectedDocumentUri,
                     printerAddress = savedAddress,
+                    discoveredPrinter = discoveredPrinter,
                     paperIndex = paperIndex,
                     resolutionIndex = resolutionIndex,
                     mediaIndex = mediaIndex,
@@ -235,6 +246,13 @@ fun PrintApp() {
                     addressDraft = addressDraft,
                     savedAddress = savedAddress,
                     message = deviceMessage,
+                    discoveredPrinter = discoveredPrinter,
+                    discoveryMessage = discoveryMessage,
+                    onDiscoverPrinter = discoverPrinter,
+                    onClearDiscoveredPrinter = {
+                        discoveredPrinter = null
+                        discoveryMessage = "Selected service cleared."
+                    },
                     onAddressChange = {
                         addressDraft = it
                         deviceMessage = null
@@ -266,6 +284,7 @@ private fun PrintScreen(
     hasDocument: Boolean,
     documentUri: String?,
     printerAddress: String?,
+    discoveredPrinter: PrinterServiceSelection?,
     paperIndex: Int,
     resolutionIndex: Int,
     mediaIndex: Int,
@@ -285,11 +304,18 @@ private fun PrintScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                text = if (printerAddress == null) "No printer address saved" else "Address saved",
+                text = when {
+                    discoveredPrinter != null -> "Printer service selected"
+                    printerAddress != null -> "Address saved"
+                    else -> "No printer selected"
+                },
                 style = MiuixTheme.textStyles.title2,
             )
             Text(
-                text = printerAddress ?: "Add the printer's local network address in Devices.",
+                text = discoveredPrinter?.let {
+                    it.hostAddress + ":" + it.port + " · " + it.serviceType
+                } ?: printerAddress
+                    ?: "Choose a printer service or enter its local address in Devices.",
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
@@ -428,8 +454,8 @@ private fun PrintScreen(
         text = when {
             !hasDocument -> "Choose a document to continue."
             selectedDocumentName == null -> "The selected file name could not be read."
-            printerAddress == null -> "Add a printer address before printing."
-            else -> "The print engine is not connected to Android's print service yet."
+            printerAddress == null && discoveredPrinter == null -> "Choose a printer before continuing."
+            else -> "The print engine and transport are not enabled yet."
         },
         style = MiuixTheme.textStyles.footnote1,
         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -466,10 +492,62 @@ private fun DevicesScreen(
     addressDraft: String,
     savedAddress: String?,
     message: String?,
+    discoveredPrinter: PrinterServiceSelection?,
+    discoveryMessage: String?,
+    onDiscoverPrinter: () -> Unit,
+    onClearDiscoveredPrinter: () -> Unit,
     onAddressChange: (String) -> Unit,
     onSaveAddress: () -> Unit,
     onClearAddress: () -> Unit,
 ) {
+    SmallTitle(text = "Network printer")
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = discoveredPrinter?.name ?: "Choose a printer service",
+                style = MiuixTheme.textStyles.title2,
+            )
+            if (discoveredPrinter != null) {
+                Text(
+                    text = discoveredPrinter.hostAddress + ":" + discoveredPrinter.port,
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                Text(
+                    text = discoveredPrinter.serviceType,
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                TextButton(
+                    text = "Clear selected service",
+                    onClick = onClearDiscoveredPrinter,
+                )
+            } else {
+                Text(
+                    text = "The Android system picker will show services that advertise the generic printer service type.",
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+            Button(
+                onClick = onDiscoverPrinter,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Choose from network")
+            }
+            if (discoveryMessage != null) {
+                Text(
+                    text = discoveryMessage,
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+        }
+    }
+
     SmallTitle(text = "Local printer")
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
