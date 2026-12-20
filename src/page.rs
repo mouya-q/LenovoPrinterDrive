@@ -198,8 +198,7 @@ mod tests {
         page.push_row(&[0, 0]).unwrap();
         let output = page.finish().unwrap();
 
-        assert!(output.windows(2).any(|part| part == [0, 0xFF]));
-        assert!(output.windows(2).any(|part| part == [0, 0x00]));
+        assert!(output.windows(3).any(|part| part == [0x20, 0x00, 0xFF]));
     }
 
     #[test]
