@@ -2,8 +2,9 @@ use jni::objects::{JByteArray, JClass};
 use jni::sys::{jboolean, jbyte, jbyteArray, jint};
 use jni::JNIEnv;
 use lenovo_printer_drive::{
-    assemble_page_job, DriverFlags, DuplexMode, MediaType, PaperSize, PaperSource, PrintResolution,
-    PrintSettings, RowMarkerMode, SleepTimeout,
+    assemble_page_job, halftone_gray8, DriverFlags, DuplexMode, GrayImage, HalftoneConfig,
+    MediaType, PaperSize, PaperSource, PrintResolution, PrintSettings, RowMarkerMode, SleepTimeout,
+    ThresholdRule, ThresholdTile,
 };
 
 fn build_experimental_job(
@@ -57,9 +58,73 @@ fn build_experimental_job(
     .map_err(|error| error.to_string())
 }
 
+/// Converts caller-supplied 8-bit gray pixels using the Android threshold rule.
+/// The threshold matrix is supplied by the caller; no unverified OEM matrix is bundled.
+fn halftone_android_rows(
+    gray: Vec<u8>,
+    width: jint,
+    height: jint,
+    input_stride: jint,
+    thresholds: Vec<u8>,
+    tile_width: jint,
+    tile_height: jint,
+    output_alignment: jint,
+) -> Result<Vec<u8>, String> {
+    let width = usize::try_from(width).map_err(|_| "image width is invalid".to_owned())?;
+    let height = usize::try_from(height).map_err(|_| "image height is invalid".to_owned())?;
+    let input_stride =
+        usize::try_from(input_stride).map_err(|_| "input stride is invalid".to_owned())?;
+    let tile_width =
+        usize::try_from(tile_width).map_err(|_| "tile width is invalid".to_owned())?;
+    let tile_height =
+        usize::try_from(tile_height).map_err(|_| "tile height is invalid".to_owned())?;
+    let output_alignment = usize::try_from(output_alignment)
+        .map_err(|_| "output alignment is invalid".to_owned())?;
+
+    let page = halftone_gray8(
+        GrayImage {
+            data: &gray,
+            width,
+            height,
+            stride: input_stride,
+        },
+        ThresholdTile {
+            values: &thresholds,
+            width: tile_width,
+            height: tile_height,
+        },
+        HalftoneConfig {
+            output_alignment,
+            rule: ThresholdRule::M7206wAndroid,
+        },
+    )
+    .map_err(|error| error.to_string())?;
+
+    Ok(page.data().to_vec())
+}
+
 fn throw_argument_error(env: &mut JNIEnv<'_>, message: &str) -> jbyteArray {
     let _ = env.throw_new("java/lang/IllegalArgumentException", message);
     std::ptr::null_mut()
+}
+
+fn to_java_byte_array(env: &mut JNIEnv<'_>, output: Vec<u8>) -> jbyteArray {
+    let output_len = match jint::try_from(output.len()) {
+        Ok(length) => length,
+        Err(_) => return throw_argument_error(env, "native output is too large"),
+    };
+
+    let output_array = match env.new_byte_array(output_len) {
+        Ok(array) => array,
+        Err(error) => return throw_argument_error(env, &error.to_string()),
+    };
+
+    let signed_bytes: Vec<jbyte> = output.into_iter().map(|byte| byte as jbyte).collect();
+    if let Err(error) = env.set_byte_array_region(&output_array, 0, &signed_bytes) {
+        return throw_argument_error(env, &error.to_string());
+    }
+
+    output_array.into_raw()
 }
 
 #[no_mangle]
@@ -92,22 +157,46 @@ pub extern "system" fn Java_dev_mouya_lenovoprinter_NativePrinter_nativeBuildExp
         Err(error) => return throw_argument_error(&mut env, &error),
     };
 
-    let output_len = match jint::try_from(output.len()) {
-        Ok(length) => length,
-        Err(_) => return throw_argument_error(&mut env, "job stream is too large"),
-    };
+    to_java_byte_array(&mut env, output)
+}
 
-    let output_array = match env.new_byte_array(output_len) {
-        Ok(array) => array,
+#[no_mangle]
+pub extern "system" fn Java_dev_mouya_lenovoprinter_NativePrinter_nativeHalftoneGray8(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    width: jint,
+    height: jint,
+    input_stride: jint,
+    gray_data: JByteArray<'_>,
+    tile_width: jint,
+    tile_height: jint,
+    threshold_data: JByteArray<'_>,
+    output_alignment: jint,
+) -> jbyteArray {
+    let gray = match env.convert_byte_array(&gray_data) {
+        Ok(data) => data,
+        Err(error) => return throw_argument_error(&mut env, &error.to_string()),
+    };
+    let thresholds = match env.convert_byte_array(&threshold_data) {
+        Ok(data) => data,
         Err(error) => return throw_argument_error(&mut env, &error.to_string()),
     };
 
-    let signed_bytes: Vec<jbyte> = output.into_iter().map(|byte| byte as jbyte).collect();
-    if let Err(error) = env.set_byte_array_region(&output_array, 0, &signed_bytes) {
-        return throw_argument_error(&mut env, &error.to_string());
-    }
+    let output = match halftone_android_rows(
+        gray,
+        width,
+        height,
+        input_stride,
+        thresholds,
+        tile_width,
+        tile_height,
+        output_alignment,
+    ) {
+        Ok(data) => data,
+        Err(error) => return throw_argument_error(&mut env, &error),
+    };
 
-    output_array.into_raw()
+    to_java_byte_array(&mut env, output)
 }
 
 #[cfg(test)]
@@ -133,5 +222,30 @@ mod tests {
         assert!(build_experimental_job(0, 1, 0, 0, 0, 1, vec![0x80]).is_err());
         assert!(build_experimental_job(0, 1, 0, 1000, 0, 1, vec![0x80]).is_err());
         assert!(build_experimental_job(0, 1, 0, 1, 0, 2, vec![0x80]).is_err());
+    }
+
+    #[test]
+    fn android_halftone_applies_the_driver_rule_and_row_alignment() {
+        let rows = halftone_android_rows(
+            vec![0, 254, 253, 255],
+            4,
+            1,
+            4,
+            vec![255, 1, 1, 0],
+            4,
+            1,
+            4,
+        )
+        .unwrap();
+
+        assert_eq!(rows, vec![0b1010_0000, 0, 0, 0]);
+    }
+
+    #[test]
+    fn android_halftone_rejects_bad_dimensions_and_matrix_lengths() {
+        assert!(halftone_android_rows(vec![0], 0, 1, 1, vec![0], 1, 1, 1).is_err());
+        assert!(halftone_android_rows(vec![0], 1, 1, 1, vec![], 0, 1, 1).is_err());
+        assert!(halftone_android_rows(vec![0], 1, 1, 1, vec![0, 1], 1, 1, 1).is_err());
+        assert!(halftone_android_rows(vec![0], 1, 1, 1, vec![0], 1, 1, 3).is_err());
     }
 }
