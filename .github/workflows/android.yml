@@ -64,6 +64,9 @@ jobs:
       - name: Check native bridge formatting
         run: cargo fmt --manifest-path android-native/Cargo.toml -- --check
 
+      - name: Test native bridge
+        run: cargo test --manifest-path android-native/Cargo.toml
+
       - name: Build arm64 JNI library
         run: cargo ndk -t arm64-v8a -p 24 -o androidApp/src/main/jniLibs build --release --manifest-path android-native/Cargo.toml
 
