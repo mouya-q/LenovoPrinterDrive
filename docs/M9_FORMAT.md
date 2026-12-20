@@ -30,6 +30,16 @@ When a field reaches its maximum inline value, extension bytes follow. Each FF b
 
 The row stream reserves the upper segment-count values for control flow. After 253 segments have been emitted, any remaining row bytes are placed in one final literal segment. The decoder rejects FF as a segment count because that value belongs to page-level marker handling.
 
+## Probe utility
+
+The experimental row codec can be exercised with two raw row files:
+
+```sh
+cargo run --bin m9-probe -- reference-row.bin current-row.bin encoded-row.bin
+```
+
+All three files contain one row of packed bytes. The command writes only the row-delta payload; it does not add blank-row markers, PCL commands, page headers or network framing.
+
 ## Tests
 
 The current tests cover unchanged rows, separated differences, literal/repeat transitions, skip and length extension boundaries, the segment-count fallback, malformed inputs and 300 deterministic randomized round trips.
