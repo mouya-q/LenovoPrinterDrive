@@ -122,7 +122,7 @@ fun PrintApp() {
         mutableIntStateOf(preferences.getInt("media_index", 0).coerceIn(mediaTypes.indices))
     }
     var copies by rememberSaveable {
-        mutableIntStateOf(preferences.getInt("copies", 1).coerceIn(1, 99))
+        mutableIntStateOf(preferences.getInt("copies", 1).coerceIn(1, 999))
     }
     var tonerSave by rememberSaveable {
         mutableStateOf(preferences.getBoolean("toner_save", false))
@@ -389,7 +389,7 @@ private fun PrintScreen(
                     NumberPicker(
                         value = copies,
                         onValueChange = onCopiesChange,
-                        range = 1..99,
+                        range = 1..999,
                         visibleItemCount = 3,
                         itemHeight = 36.dp,
                         textStyle = MiuixTheme.textStyles.title3,
