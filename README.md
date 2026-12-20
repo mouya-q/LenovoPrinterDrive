@@ -17,13 +17,15 @@ The project is being built from the vendor Linux, Windows, macOS and Android dri
 
 ## Android app
 
-The `:androidApp` module uses Compose Miuix. It provides local PDF/image selection and preview, persisted print options, manual address entry and an Android system printer-service picker. Discovery is not a connection test; the print button stays disabled until the raster/JNI and transport path are validated. See [Android discovery](docs/ANDROID_DISCOVERY.md).
+The `:androidApp` module uses Compose Miuix and a Miuix `NavigationBar`, with a Chinese interface. It supports local PDF/image selection and preview, Android system printing through `PrintManager`, and a list of this app's system print jobs. Complete PDF page ranges are passed through without rasterizing; selected subsets are rendered to PDF, and images are converted to PDF.
+
+The system print screen manages paper size, copies and printer selection. Choose a local print service there. The app also provides Android network service discovery and manual IP address storage, but those are not proof of connectivity and are not used by the system print path. Direct M7206W network transport remains disabled until its protocol is verified. See [Android discovery](docs/ANDROID_DISCOVERY.md) and [Android system printing](docs/ANDROID_PRINT_FRAMEWORK.md).
 
 ## Android native bridge
 
 The `android-native` crate exposes the Rust experimental page-job builder through JNI. Its host tests check UI option indices and invalid input handling. Android CI cross-compiles the arm64-v8a library, checks the JNI export, packages it into the debug APK, and verifies the APK entry.
 
-The bridge can convert 8-bit gray pages to 1-bit rows using a caller-provided threshold tile, then assemble an experimental PJL/PCL/raster stream. The OEM Android threshold matrix is not bundled or byte-verified; neither native method is connected to the Print button, and neither opens a printer connection. See [Android raster conversion](docs/ANDROID_RASTER.md).
+The bridge can convert 8-bit gray pages to 1-bit rows using a caller-provided threshold tile, then assemble an experimental PJL/PCL/raster stream. The OEM Android threshold matrix is not bundled or byte-verified; the native bridge is still separate from the Android system print adapter and does not open a direct printer connection. See [Android raster conversion](docs/ANDROID_RASTER.md).
 
 To build locally with the Android NDK installed:
 
