@@ -11,11 +11,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -30,38 +30,83 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Devices
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Print
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.NumberPicker
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Device
+import top.yukonga.miuix.kmp.icon.symbol.Print
+import top.yukonga.miuix.kmp.icon.symbol.Printer
+import top.yukonga.miuix.kmp.icon.symbol.Recent
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private enum class AppTab(val title: String) {
-    Print("Print"),
-    Devices("Devices"),
-    Jobs("Jobs"),
+private enum class AppTab {
+    Print,
+    Devices,
+    Jobs,
 }
+
+private val paperSizes = listOf(
+    "A4",
+    "Letter",
+    "Legal",
+    "Executive",
+    "A5",
+    "A6",
+    "B5",
+    "JIS B5",
+    "B6",
+    "C5",
+    "DL",
+    "COM-10",
+    "Monarch",
+    "Photo 4 × 6",
+    "Postcard",
+    "Dhao",
+    "You4",
+    "Folio",
+)
+
+private val resolutions = listOf("300 dpi", "600 dpi", "1200 dpi", "HQ1200A", "HQ1200B")
+
+private val mediaTypes = listOf(
+    "Plain paper",
+    "Thin paper",
+    "Thick paper",
+    "Thicker paper",
+    "Bond paper",
+    "Transparency",
+    "Envelope",
+    "Thick envelope",
+    "Thin envelope",
+    "Recycled",
+)
 
 @Composable
 fun PrintApp() {
     val context = LocalContext.current
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(AppTab.Print.ordinal) }
     var selectedDocumentUri by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedDocumentName by rememberSaveable { mutableStateOf<String?>(null) }
     var addressDraft by rememberSaveable { mutableStateOf("") }
     var savedAddress by rememberSaveable { mutableStateOf<String?>(null) }
     var deviceMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var paperIndex by rememberSaveable { mutableIntStateOf(0) }
+    var resolutionIndex by rememberSaveable { mutableIntStateOf(1) }
+    var mediaIndex by rememberSaveable { mutableIntStateOf(0) }
+    var copies by rememberSaveable { mutableIntStateOf(1) }
+    var tonerSave by rememberSaveable { mutableStateOf(false) }
 
     val documentPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -97,19 +142,19 @@ fun PrintApp() {
                 FloatingNavigationBarItem(
                     selected = tab == AppTab.Print,
                     onClick = { selectedTab = AppTab.Print.ordinal },
-                    icon = Icons.Filled.Print,
+                    icon = MiuixIcons.Symbol.Print.toImageVector(),
                     label = "Print",
                 )
                 FloatingNavigationBarItem(
                     selected = tab == AppTab.Devices,
                     onClick = { selectedTab = AppTab.Devices.ordinal },
-                    icon = Icons.Filled.Devices,
+                    icon = MiuixIcons.Symbol.Device.toImageVector(),
                     label = "Devices",
                 )
                 FloatingNavigationBarItem(
                     selected = tab == AppTab.Jobs,
                     onClick = { selectedTab = AppTab.Jobs.ordinal },
-                    icon = Icons.Filled.History,
+                    icon = MiuixIcons.Symbol.Recent.toImageVector(),
                     label = "Jobs",
                 )
             }
@@ -129,6 +174,16 @@ fun PrintApp() {
                     selectedDocumentName = selectedDocumentName,
                     hasDocument = selectedDocumentUri != null,
                     printerAddress = savedAddress,
+                    paperIndex = paperIndex,
+                    resolutionIndex = resolutionIndex,
+                    mediaIndex = mediaIndex,
+                    copies = copies,
+                    tonerSave = tonerSave,
+                    onPaperChange = { paperIndex = it },
+                    onResolutionChange = { resolutionIndex = it },
+                    onMediaChange = { mediaIndex = it },
+                    onCopiesChange = { copies = it },
+                    onTonerSaveChange = { tonerSave = it },
                     onChooseDocument = {
                         documentPicker.launch(arrayOf("application/pdf", "image/*"))
                     },
@@ -167,6 +222,16 @@ private fun PrintScreen(
     selectedDocumentName: String?,
     hasDocument: Boolean,
     printerAddress: String?,
+    paperIndex: Int,
+    resolutionIndex: Int,
+    mediaIndex: Int,
+    copies: Int,
+    tonerSave: Boolean,
+    onPaperChange: (Int) -> Unit,
+    onResolutionChange: (Int) -> Unit,
+    onMediaChange: (Int) -> Unit,
+    onCopiesChange: (Int) -> Unit,
+    onTonerSaveChange: (Boolean) -> Unit,
     onChooseDocument: () -> Unit,
 ) {
     SmallTitle(text = "Printer")
@@ -221,7 +286,7 @@ private fun PrintScreen(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Icon(
-                    imageVector = Icons.Filled.Print,
+                    imageVector = MiuixIcons.Symbol.Printer.toImageVector(),
                     contentDescription = null,
                 )
                 Text(if (selectedDocumentName == null) "Choose document" else "Change document")
@@ -233,12 +298,71 @@ private fun PrintScreen(
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            SettingLine(title = "Paper", value = "A4")
-            SettingLine(title = "Resolution", value = "600 dpi")
-            SettingLine(title = "Media", value = "Plain paper")
-            SettingLine(title = "Copies", value = "1")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                SettingPicker(
+                    title = "Paper",
+                    value = paperIndex,
+                    labels = paperSizes,
+                    onValueChange = onPaperChange,
+                    modifier = Modifier.weight(1f),
+                )
+                SettingPicker(
+                    title = "Resolution",
+                    value = resolutionIndex,
+                    labels = resolutions,
+                    onValueChange = onResolutionChange,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                SettingPicker(
+                    title = "Media",
+                    value = mediaIndex,
+                    labels = mediaTypes,
+                    onValueChange = onMediaChange,
+                    modifier = Modifier.weight(1f),
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text("Copies", style = MiuixTheme.textStyles.body2)
+                    NumberPicker(
+                        value = copies,
+                        onValueChange = onCopiesChange,
+                        range = 1..99,
+                        visibleItemCount = 3,
+                        itemHeight = 36.dp,
+                        textStyle = MiuixTheme.textStyles.title3,
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Toner save", style = MiuixTheme.textStyles.body1)
+                    Text(
+                        "Use less toner",
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+                Switch(
+                    checked = tonerSave,
+                    onCheckedChange = onTonerSaveChange,
+                )
+            }
         }
     }
 
@@ -254,11 +378,36 @@ private fun PrintScreen(
             !hasDocument -> "Choose a document to continue."
             selectedDocumentName == null -> "The selected file name could not be read."
             printerAddress == null -> "Add a printer address before printing."
-            else -> "The Android print pipeline is being connected to the verified M7206W engine."
+            else -> "The print engine is not connected to Android's print service yet."
         },
         style = MiuixTheme.textStyles.footnote1,
         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
     )
+}
+
+@Composable
+private fun SettingPicker(
+    title: String,
+    value: Int,
+    labels: List<String>,
+    onValueChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(title, style = MiuixTheme.textStyles.body2)
+        NumberPicker(
+            value = value,
+            onValueChange = onValueChange,
+            range = labels.indices,
+            label = { index -> labels[index] },
+            visibleItemCount = 3,
+            itemHeight = 36.dp,
+            textStyle = MiuixTheme.textStyles.title3,
+        )
+    }
 }
 
 @Composable
@@ -342,22 +491,6 @@ private fun JobsScreen() {
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
         }
-    }
-}
-
-@Composable
-private fun SettingLine(title: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(title, style = MiuixTheme.textStyles.body2)
-        Text(
-            text = value,
-            style = MiuixTheme.textStyles.body2,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        )
     }
 }
 
