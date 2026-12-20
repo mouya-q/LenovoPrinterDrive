@@ -593,7 +593,6 @@ impl PrintSettings {
         Ok(self)
     }
 
-
 }
 
 #[cfg(test)]
