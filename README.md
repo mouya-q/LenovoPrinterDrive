@@ -8,7 +8,7 @@ The project is being built from the vendor Linux, Windows, macOS and Android dri
 
 - Rust library scaffold and CI build.
 - Checked 1-bit raster layout helpers, canonical padding, blank-row checks and visible-pixel inversion.
-- 8-bit grayscale halftoning with explicit threshold tiles, including the strict comparison rule recovered from LenovoPrint Android; OEM matrix selection is separate.
+- Separate 8-bit halftone paths for Linux rawtobr3 and Android LenovoPrint. Linux uses its own mode-selected matrix and strict gray comparison; matrix bytes are extracted from the matching vendor ELF.
 - An experimental M9 row-delta encoder/decoder with internal round-trip tests; vendor byte comparison is pending.
 - M7206W settings model: paper dimensions, five Linux resolution modes, media, paper source, copies, sleep, toner-save and host-side manual duplex.
 - An experimental Linux page writer combines M9 rows, FF/00 row markers, complement-reference resets and rawtobr3 data-block framing.
@@ -22,6 +22,10 @@ cargo clippy --all-targets -- -D warnings
 cargo fmt --all -- --check
 cargo build --release --bin m9-probe --bin m7206w-page-probe
 ```
+
+## Halftone implementation
+
+Linux and Android use different matrix selection and comparison rules. The Linux matrix extractor and profile mapping are documented in [Linux halftone](docs/LINUX_HALFTONE.md). Matrix bytes are not embedded in the repository.
 
 ## Settings model
 
