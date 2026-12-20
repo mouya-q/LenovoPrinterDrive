@@ -68,7 +68,7 @@ internal fun DocumentPreviewCard(
         PreviewState.Loading -> {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "Loading preview",
+                    text = "正在生成预览",
                     modifier = Modifier.padding(18.dp),
                     style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -92,7 +92,7 @@ internal fun DocumentPreviewCard(
                 ) {
                     Image(
                         bitmap = current.preview.bitmap.asImageBitmap(),
-                        contentDescription = "Preview of $displayName",
+                        contentDescription = "$displayName 的预览",
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = 380.dp),
@@ -100,9 +100,9 @@ internal fun DocumentPreviewCard(
                     )
                     Text(
                         text = if (current.preview.isPdf) {
-                            "PDF · " + current.preview.pageCount + " pages"
+                            "PDF · " + current.preview.pageCount + " 页"
                         } else {
-                            "Image · 1 page"
+                            "图片 · 1 页"
                         },
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -114,7 +114,7 @@ internal fun DocumentPreviewCard(
         PreviewState.Failed -> {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "Preview unavailable. The file is still selected.",
+                    text = "暂时无法生成预览，文件仍已选中。",
                     modifier = Modifier.padding(18.dp),
                     style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
