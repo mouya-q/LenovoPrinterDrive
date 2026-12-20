@@ -664,7 +664,7 @@ mod tests {
     }
 
     #[test]
-    fn 600_by_300_internal_mode_has_asymmetric_geometry() {
+    fn dpi600x300_internal_mode_has_asymmetric_geometry() {
         assert_eq!(
             PrintResolution::Dpi600x300.raster_dimensions(PaperSize::A4),
             (4961, 3508)
