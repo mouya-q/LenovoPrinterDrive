@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+pub mod command;
 pub mod framing;
 pub mod halftone;
 /// Experimental row codec. It is not validated for direct printer output.
@@ -8,6 +9,7 @@ pub mod page;
 pub mod raster;
 pub mod settings;
 
+pub use command::{append_command, command_payload, CommandError};
 pub use framing::{encode_data_block, page_trailer, FramingError, RawTobr3Framer};
 pub use halftone::{
     halftone_gray8, halftone_gray8_linux, GrayImage, HalftoneConfig, HalftoneError,
