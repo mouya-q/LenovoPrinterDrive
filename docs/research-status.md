@@ -23,6 +23,7 @@ The PPD describes a monochrome device and includes common paper sizes and raster
 | Area | Status |
 |---|---|
 | Rust crate and CI | Implemented |
+| M7206W driver settings and paper raster geometry | Implemented from Linux function/RC/paper tables; fitted trays and print-side duplex behavior still require device verification |
 | Checked 1-bit row layout | Implemented |
 | Canonical padding, blank-row detection, black-pixel counting and visible inversion | Implemented |
 | Packed and 4-byte-aligned stride calculations | Implemented |
