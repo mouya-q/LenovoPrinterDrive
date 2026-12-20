@@ -6,3 +6,8 @@
 
 # Generated Android native libraries
 /androidApp/src/main/jniLibs/
+
+/.gradle/
+**/build/
+**/target/
+local.properties
