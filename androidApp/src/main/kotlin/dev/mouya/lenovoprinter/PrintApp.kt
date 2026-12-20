@@ -244,14 +244,15 @@ private fun PrintScreen(
 
     Button(
         onClick = {},
-        enabled = hasDocument && printerAddress != null && false,
+        enabled = false,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Text("Print")
     }
     Text(
         text = when {
-            selectedDocumentName == null -> "Choose a document to continue."
+            !hasDocument -> "Choose a document to continue."
+            selectedDocumentName == null -> "The selected file name could not be read."
             printerAddress == null -> "Add a printer address before printing."
             else -> "The Android print pipeline is being connected to the verified M7206W engine."
         },
