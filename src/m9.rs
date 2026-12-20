@@ -398,6 +398,46 @@ mod tests {
     }
 
     #[test]
+    fn literal_extensions_cover_multiple_255_byte_chunks() {
+        let reference = vec![0u8; 263];
+        let current: Vec<u8> = (0..263)
+            .map(|index| if index % 2 == 0 { 0x11 } else { 0x22 })
+            .collect();
+        let encoded = encode_row_delta(&current, &reference).unwrap();
+        assert_eq!(&encoded[..4], &[1, 0x07, 0xFF, 0x00]);
+        assert_eq!(decode_row_delta(&encoded, &reference).unwrap(), current);
+    }
+
+    #[test]
+    fn repeat_extensions_cover_multiple_255_byte_chunks() {
+        let reference = vec![0u8; 288];
+        let current = vec![0x5A; 288];
+        let encoded = encode_row_delta(&current, &reference).unwrap();
+        assert_eq!(encoded, [1, 0x9F, 0xFF, 0x00, 0x5A]);
+        assert_eq!(decode_row_delta(&encoded, &reference).unwrap(), current);
+    }
+
+    #[test]
+    fn literal_skip_extension_accepts_exact_255_chunk() {
+        let reference = vec![0u8; 271];
+        let mut current = reference.clone();
+        current[270] = 1;
+        let encoded = encode_row_delta(&current, &reference).unwrap();
+        assert_eq!(encoded, [1, 0x78, 0xFF, 0x00, 1]);
+        assert_eq!(decode_row_delta(&encoded, &reference).unwrap(), current);
+    }
+
+    #[test]
+    fn repeat_skip_extension_accepts_exact_255_chunk() {
+        let reference = vec![0u8; 261];
+        let mut current = reference.clone();
+        current[258..].fill(0x37);
+        let encoded = encode_row_delta(&current, &reference).unwrap();
+        assert_eq!(encoded, [1, 0xE1, 0xFF, 0x00, 0x37]);
+        assert_eq!(decode_row_delta(&encoded, &reference).unwrap(), current);
+    }
+
+    #[test]
     fn rejects_truncated_and_overflowing_rows() {
         assert_eq!(
             decode_row_delta(&[1, 0x07], &[0; 8]),
