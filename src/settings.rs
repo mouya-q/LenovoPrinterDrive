@@ -194,9 +194,7 @@ impl PrintResolution {
         match self {
             Self::Dpi300 => (width / 2, height / 2),
             Self::Dpi600 => (width, height),
-            Self::Dpi1200 | Self::Hq1200A | Self::Hq1200B => {
-                (width * 2, height * 2)
-            }
+            Self::Dpi1200 | Self::Hq1200A | Self::Hq1200B => (width * 2, height * 2),
         }
     }
 
@@ -451,10 +449,7 @@ mod tests {
 
     #[test]
     fn letter_and_legal_dimensions_match_paperinf() {
-        assert_eq!(
-            PaperSize::Letter.dimensions_at_600_dpi(),
-            (5100, 6600)
-        );
+        assert_eq!(PaperSize::Letter.dimensions_at_600_dpi(), (5100, 6600));
         assert_eq!(
             PrintResolution::Dpi300.raster_dimensions(PaperSize::Legal),
             (2550, 4200)
@@ -503,7 +498,9 @@ mod tests {
                 ..PrintSettings::default()
             }
             .validate(),
-            Err(SettingsError::InvalidSleepTimeout(SleepTimeout::Minutes(100)))
+            Err(SettingsError::InvalidSleepTimeout(SleepTimeout::Minutes(
+                100
+            )))
         );
     }
 
