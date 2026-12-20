@@ -6,6 +6,7 @@ pub mod halftone;
 pub mod m9;
 pub mod page;
 pub mod raster;
+pub mod settings;
 
 pub use framing::{encode_data_block, page_trailer, FramingError, RawTobr3Framer};
 pub use halftone::{
@@ -13,6 +14,10 @@ pub use halftone::{
 };
 pub use page::{M7206wPageWriter, PageError, PageMarker, RowMarkerMode};
 pub use raster::{RasterError, RasterLayout, RasterPage};
+pub use settings::{
+    DuplexMode, MediaType, PaperSize, PaperSource, PrintResolution, PrintSettings,
+    SettingsError, SleepTimeout,
+};
 
 /// Driver implementation status. The row codec remains experimental until
 /// it is compared with reference output from the vendor driver.
