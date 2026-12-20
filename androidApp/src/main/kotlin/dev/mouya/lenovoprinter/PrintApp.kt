@@ -496,9 +496,9 @@ private fun JobsScreen() {
             ) {
                 Text("刷新任务")
             }
-            if (refreshMessage != null) {
+            refreshMessage?.let { message ->
                 Text(
-                    refreshMessage,
+                    message,
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
