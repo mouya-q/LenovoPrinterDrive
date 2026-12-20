@@ -12,6 +12,6 @@ pub use halftone::{
 };
 pub use raster::{RasterError, RasterLayout, RasterPage};
 
-/// Driver implementation status. Protocol encoding remains intentionally
-/// unavailable until verified against reference output from the vendor driver.
+/// Driver implementation status. The row codec remains experimental until
+/// it is compared with reference output from the vendor driver.
 pub const DRIVER_MODEL: &str = "Lenovo M7206W";
