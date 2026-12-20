@@ -19,7 +19,12 @@ The project is being built from the vendor Linux, Windows, macOS and Android dri
 cargo test --all-targets
 cargo clippy --all-targets -- -D warnings
 cargo fmt --all -- --check
+cargo build --release --bin m9-probe
 ```
+
+## CI artifacts
+
+GitHub Actions builds the experimental M9 probe for Linux x86_64, Windows x64 and macOS ARM64. The probe accepts two raw row files (reference and current) and writes the encoded row. It is a reverse-engineering test utility, not a complete printer driver or a tool for sending jobs to a printer. Artifacts are attached to each successful [Rust CI run](https://github.com/mouya-q/LenovoPrinterDrive/actions).
 
 ## Design
 
