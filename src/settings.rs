@@ -304,20 +304,20 @@ impl PaperSource {
     /// PJL source command, if the driver emits one for this source.
     pub const fn pjl_command(self) -> Option<&'static [u8]> {
         match self {
-            Self::AutoSelect => Some(b"@PJL SET SOURCETRAY = AUTO\\n"),
+            Self::AutoSelect => Some(b"@PJL SET SOURCETRAY = AUTO\n"),
             Self::Manual => None,
-            Self::MpTray => Some(b"@PJL SET SOURCETRAY = MPTRAY\\n"),
-            Self::Tray1 => Some(b"@PJL SET SOURCETRAY = TRAY1\\n"),
-            Self::Tray2 => Some(b"@PJL SET SOURCETRAY = TRAY2\\n"),
-            Self::Tray3 => Some(b"@PJL SET SOURCETRAY = TRAY3\\n"),
-            Self::Tray4 => Some(b"@PJL SET SOURCETRAY = TRAY4\\n"),
-            Self::Tray5 => Some(b"@PJL SET SOURCETRAY = TRAY5\\n"),
+            Self::MpTray => Some(b"@PJL SET SOURCETRAY = MPTRAY\n"),
+            Self::Tray1 => Some(b"@PJL SET SOURCETRAY = TRAY1\n"),
+            Self::Tray2 => Some(b"@PJL SET SOURCETRAY = TRAY2\n"),
+            Self::Tray3 => Some(b"@PJL SET SOURCETRAY = TRAY3\n"),
+            Self::Tray4 => Some(b"@PJL SET SOURCETRAY = TRAY4\n"),
+            Self::Tray5 => Some(b"@PJL SET SOURCETRAY = TRAY5\n"),
         }
     }
 
     pub const fn manual_feed_pcl_command(self) -> Option<&'static [u8]> {
         match self {
-            Self::Manual => Some(b"\\x1b&l2H"),
+            Self::Manual => Some(b"\x1b&l2H"),
             _ => None,
         }
     }
@@ -632,7 +632,7 @@ mod tests {
         assert_eq!(PaperSource::Manual.pjl_command(), None);
         assert_eq!(
             PaperSource::Manual.manual_feed_pcl_command(),
-            Some(&b"\\x1b&l2H"[..])
+            Some(&b"\x1b&l2H"[..])
         );
     }
 
