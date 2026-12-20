@@ -1,6 +1,10 @@
 use jni::objects::{JByteArray, JClass};
 use jni::sys::{jboolean, jbyte, jbyteArray, jint};
 use jni::JNIEnv;
+const MAX_ANDROID_HALFTONE_PIXELS: usize = 50_000_000;
+const MAX_ANDROID_HALFTONE_TILE_BYTES: usize = 1_048_576;
+const MAX_ANDROID_HALFTONE_ALIGNMENT: usize = 16;
+
 use lenovo_printer_drive::{
     assemble_page_job, halftone_gray8, DriverFlags, DuplexMode, GrayImage, HalftoneConfig,
     MediaType, PaperSize, PaperSource, PrintResolution, PrintSettings, RowMarkerMode, SleepTimeout,
@@ -79,6 +83,20 @@ fn halftone_android_rows(
         usize::try_from(tile_height).map_err(|_| "tile height is invalid".to_owned())?;
     let output_alignment =
         usize::try_from(output_alignment).map_err(|_| "output alignment is invalid".to_owned())?;
+    let pixel_count = width
+        .checked_mul(height)
+        .filter(|count| *count <= MAX_ANDROID_HALFTONE_PIXELS)
+        .ok_or_else(|| "image dimensions exceed the native conversion limit".to_owned())?;
+    let tile_len = tile_width
+        .checked_mul(tile_height)
+        .filter(|count| *count <= MAX_ANDROID_HALFTONE_TILE_BYTES)
+        .ok_or_else(|| "threshold tile exceeds the native conversion limit".to_owned())?;
+    if gray.len() < pixel_count || thresholds.len() != tile_len {
+        return Err("image or threshold tile buffer length is invalid".to_owned());
+    }
+    if output_alignment > MAX_ANDROID_HALFTONE_ALIGNMENT {
+        return Err("output alignment exceeds the native conversion limit".to_owned());
+    }
 
     let page = halftone_gray8(
         GrayImage {
@@ -230,6 +248,22 @@ mod tests {
                 .unwrap();
 
         assert_eq!(rows, vec![0b1010_0000, 0, 0, 0]);
+    }
+
+    #[test]
+    fn android_halftone_rejects_unbounded_buffer_requests() {
+        assert!(halftone_android_rows(vec![0], 1, 1, 1, vec![0], 1, 1, 32).is_err());
+        assert!(halftone_android_rows(
+            vec![0],
+            100_000_000,
+            1,
+            100_000_000,
+            vec![0],
+            1,
+            1,
+            4,
+        )
+        .is_err());
     }
 
     #[test]
