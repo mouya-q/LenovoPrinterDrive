@@ -33,7 +33,10 @@ fn run() -> Result<(), Box<dyn Error>> {
         .parse()?;
     let input_path = PathBuf::from(args.next().ok_or_else(usage_error)?);
     let output_path = PathBuf::from(args.next().ok_or_else(usage_error)?);
-    let mode = parse_mode(args.next().map(|value| value.to_string_lossy().into_owned()))?;
+    let mode = parse_mode(
+        args.next()
+            .map(|value| value.to_string_lossy().into_owned()),
+    )?;
     if args.next().is_some() || row_bytes == 0 {
         return Err(usage_error().into());
     }
