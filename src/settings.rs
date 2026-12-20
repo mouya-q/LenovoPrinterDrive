@@ -156,6 +156,7 @@ pub enum PrintResolution {
     Dpi1200,
     Hq1200A,
     Hq1200B,
+    Dpi600x300,
 }
 
 impl PrintResolution {
@@ -165,6 +166,7 @@ impl PrintResolution {
         Self::Dpi1200,
         Self::Hq1200A,
         Self::Hq1200B,
+        Self::Dpi600x300,
     ];
 
     pub const fn driver_name(self) -> &'static str {
@@ -174,6 +176,7 @@ impl PrintResolution {
             Self::Dpi1200 => "1200",
             Self::Hq1200A => "HQ1200A",
             Self::Hq1200B => "HQ1200B",
+            Self::Dpi600x300 => "600x300",
         }
     }
 
@@ -185,6 +188,7 @@ impl PrintResolution {
             Self::Dpi300 => 300,
             Self::Dpi600 => 600,
             Self::Dpi1200 | Self::Hq1200A | Self::Hq1200B => 1200,
+            Self::Dpi600x300 => 600,
         }
     }
 
@@ -204,6 +208,7 @@ impl PrintResolution {
             Self::Dpi600 => "600dpi",
             Self::Dpi1200 => "1200dpi",
             Self::Hq1200A | Self::Hq1200B => "2400x600dpi/HQ1200",
+            Self::Dpi600x300 => "600x300dpi",
         }
     }
 
@@ -214,6 +219,19 @@ impl PrintResolution {
             Self::Dpi1200 => 3,
             Self::Hq1200A => 4,
             Self::Hq1200B => 5,
+            Self::Dpi600x300 => 6,
+        }
+    }
+
+    /// Value written to the internal sParam resolution field by setSParam.
+    pub const fn begin_send_mode(self) -> u8 {
+        match self {
+            Self::Dpi300 => 1,
+            Self::Dpi600 => 2,
+            Self::Dpi1200 => 4,
+            Self::Hq1200A => 3,
+            Self::Hq1200B => 5,
+            Self::Dpi600x300 => 6,
         }
     }
 }
@@ -222,32 +240,87 @@ impl PrintResolution {
 /// Values exposed by the shared M7206W driver profile. Their presence in the
 /// driver option table does not prove that every tray is physically fitted.
 pub enum PaperSource {
+    AutoSelect,
     Manual,
+    MpTray,
     Tray1,
     Tray2,
     Tray3,
-    MpTray,
-    AutoSelect,
+    Tray4,
+    Tray5,
 }
 
 impl PaperSource {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 8] = [
+        Self::AutoSelect,
         Self::Manual,
+        Self::MpTray,
         Self::Tray1,
         Self::Tray2,
         Self::Tray3,
-        Self::MpTray,
-        Self::AutoSelect,
+        Self::Tray4,
+        Self::Tray5,
     ];
 
     pub const fn driver_name(self) -> &'static str {
         match self {
+            Self::AutoSelect => "AutoSelect",
             Self::Manual => "Manual",
+            Self::MpTray => "MpTray",
             Self::Tray1 => "Tray1",
             Self::Tray2 => "Tray2",
             Self::Tray3 => "Tray3",
-            Self::MpTray => "MpTray",
-            Self::AutoSelect => "AutoSelect",
+            Self::Tray4 => "Tray4",
+            Self::Tray5 => "Tray5",
+        }
+    }
+
+    /// Selector accepted by setSParam at input offset +0x58.
+    pub const fn driver_selector(self) -> u8 {
+        match self {
+            Self::AutoSelect => 0,
+            Self::Manual => 1,
+            Self::MpTray => 2,
+            Self::Tray1 => 3,
+            Self::Tray2 => 4,
+            Self::Tray3 => 5,
+            Self::Tray4 => 6,
+            Self::Tray5 => 7,
+        }
+    }
+
+    /// Value stored in the 32-byte send-settings structure at +0x06.
+    pub const fn begin_send_index(self) -> u8 {
+        match self {
+            Self::AutoSelect => 0,
+            Self::Tray1 => 1,
+            Self::Tray2 => 2,
+            Self::Tray3 => 3,
+            Self::Tray4 => 4,
+            Self::Tray5 => 5,
+            Self::Manual => 6,
+            Self::MpTray => 7,
+        }
+    }
+
+    /// PJL source command, if the driver emits one for this source.
+    pub const fn pjl_command(self) -> Option<&'static [u8]> {
+        match self {
+            Self::AutoSelect => Some(b"@PJL SET SOURCETRAY = AUTO\\n"),
+            Self::Manual => None,
+            Self::MpTray => Some(b"@PJL SET SOURCETRAY = MPTRAY\\n"),
+            Self::Tray1 => Some(b"@PJL SET SOURCETRAY = TRAY1\\n"),
+            Self::Tray2 => Some(b"@PJL SET SOURCETRAY = TRAY2\\n"),
+            Self::Tray3 => Some(b"@PJL SET SOURCETRAY = TRAY3\\n"),
+            Self::Tray4 => Some(b"@PJL SET SOURCETRAY = TRAY4\\n"),
+            Self::Tray5 => Some(b"@PJL SET SOURCETRAY = TRAY5\\n"),
+        }
+    }
+
+    pub const fn manual_feed_pcl_command(self) -> Option<&'static [u8]> {
+        match self {
+            Self::Manual => Some(b"\\x1b&l2H"),
+            _ => None,
         }
     }
 }
@@ -292,6 +365,41 @@ impl MediaType {
             Self::EnvelopeThick => "Env.Thick",
             Self::EnvelopeThin => "Env.Thin",
             Self::Recycled => "Recycled",
+        }
+    }
+
+    /// Selector accepted by setSParam at input offset +0x68.
+    pub const fn driver_selector(self) -> u8 {
+        match self {
+            Self::PlainPaper => 1,
+            Self::ThinPaper => 2,
+            Self::ThickPaper => 3,
+            Self::ThickerPaper => 4,
+            Self::BondPaper => 5,
+            Self::Transparencies => 6,
+            Self::Envelopes => 7,
+            Self::EnvelopeThick => 8,
+            Self::EnvelopeThin => 9,
+            Self::Recycled => 10,
+        }
+    }
+
+    /// Index stored in the 32-byte send-settings structure at +0x0E.
+    pub const fn begin_send_index(self) -> u8 {
+        self.driver_selector() - 1
+    }
+
+    /// PJL MEDIATYPE value emitted by BeginSendData.
+    pub const fn pjl_value(self) -> &'static str {
+        match self {
+            Self::PlainPaper | Self::EnvelopeThin => "REGULAR",
+            Self::ThinPaper => "THIN",
+            Self::ThickPaper => "THICK",
+            Self::ThickerPaper | Self::BondPaper => "THICK2",
+            Self::Transparencies => "TRANSPARENCY",
+            Self::Envelopes => "ENVELOPES",
+            Self::EnvelopeThick => "ENVTHICK",
+            Self::Recycled => "RECYCLED",
         }
     }
 }
@@ -505,6 +613,44 @@ mod tests {
     }
 
     #[test]
+    fn resolution_mapping_matches_set_s_param() {
+        assert_eq!(PrintResolution::Dpi300.begin_send_mode(), 1);
+        assert_eq!(PrintResolution::Dpi600.begin_send_mode(), 2);
+        assert_eq!(PrintResolution::Dpi1200.begin_send_mode(), 4);
+        assert_eq!(PrintResolution::Hq1200A.begin_send_mode(), 3);
+        assert_eq!(PrintResolution::Hq1200B.begin_send_mode(), 5);
+        assert_eq!(PrintResolution::Dpi600x300.begin_send_mode(), 6);
+    }
+
+    #[test]
+    fn source_mapping_matches_set_s_param_and_begin_send_data() {
+        assert_eq!(PaperSource::AutoSelect.driver_selector(), 0);
+        assert_eq!(PaperSource::Manual.driver_selector(), 1);
+        assert_eq!(PaperSource::MpTray.driver_selector(), 2);
+        assert_eq!(PaperSource::Tray1.driver_selector(), 3);
+        assert_eq!(PaperSource::Tray1.begin_send_index(), 1);
+        assert_eq!(PaperSource::Manual.begin_send_index(), 6);
+        assert_eq!(PaperSource::MpTray.begin_send_index(), 7);
+        assert_eq!(PaperSource::Manual.pjl_command(), None);
+        assert_eq!(
+            PaperSource::Manual.manual_feed_pcl_command(),
+            Some(&b"\\x1b&l2H"[..])
+        );
+    }
+
+    #[test]
+    fn media_mapping_matches_vendor_pjl_table() {
+        assert_eq!(MediaType::PlainPaper.driver_selector(), 1);
+        assert_eq!(MediaType::PlainPaper.begin_send_index(), 0);
+        assert_eq!(MediaType::ThinPaper.pjl_value(), "THIN");
+        assert_eq!(MediaType::ThickPaper.pjl_value(), "THICK");
+        assert_eq!(MediaType::ThickerPaper.pjl_value(), "THICK2");
+        assert_eq!(MediaType::BondPaper.pjl_value(), "THICK2");
+        assert_eq!(MediaType::EnvelopeThin.pjl_value(), "REGULAR");
+        assert_eq!(MediaType::Recycled.pjl_value(), "RECYCLED");
+    }
+
+    #[test]
     fn manual_duplex_is_not_automatic_duplex() {
         assert_eq!(DuplexMode::ManualLongEdge, DuplexMode::ManualLongEdge);
         assert_ne!(DuplexMode::ManualLongEdge, DuplexMode::Off);
@@ -513,8 +659,8 @@ mod tests {
     #[test]
     fn driver_option_lists_have_expected_sizes() {
         assert_eq!(PaperSize::ALL.len(), 28);
-        assert_eq!(PrintResolution::ALL.len(), 5);
-        assert_eq!(PaperSource::ALL.len(), 6);
+        assert_eq!(PrintResolution::ALL.len(), 6);
+        assert_eq!(PaperSource::ALL.len(), 8);
         assert_eq!(MediaType::ALL.len(), 10);
     }
 }
