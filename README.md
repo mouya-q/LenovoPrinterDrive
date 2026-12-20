@@ -7,9 +7,10 @@ The project is being built from the vendor Linux, Windows, macOS and Android dri
 ## Current state
 
 - Rust library scaffold and CI build.
-- Checked 1-bit raster layout helpers.
-- Packed and 4-byte-aligned row layouts.
-- M7206W-specific M9 encoding and transport framing are under reverse-engineering and are **not yet implemented or validated**.
+- Checked 1-bit raster layout helpers, canonical padding, blank-row checks and visible-pixel inversion.
+- Generic 8-bit grayscale ordered dithering with explicit threshold tiles.
+- An experimental M9 row-delta encoder/decoder with round-trip tests; comparison against captured M7206W driver output is still required.
+- Model-specific page framing and network transport are not implemented.
 - Network discovery and transport are not enabled until the printer's actual service records and data path are verified.
 
 ## Build
