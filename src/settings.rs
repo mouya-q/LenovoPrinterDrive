@@ -593,9 +593,7 @@ impl PrintSettings {
         Ok(self)
     }
 
-    pub const fn raster_dimensions(self) -> (u32, u32) {
-        self.resolution.raster_dimensions(self.paper)
-    }
+
 }
 
 #[cfg(test)]
