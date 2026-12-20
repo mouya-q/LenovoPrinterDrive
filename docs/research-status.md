@@ -31,7 +31,7 @@ The PPD describes a monochrome device and includes common paper sizes and raster
 | Android LenovoPrint gray-to-mono comparator | Implemented; OEM matrix tables remain separate reference data |
 | Linux rawtobr3 halftone comparator and mode selection | Implemented with external matrix tiles; exact Linux tables can be extracted from the matching ELF |
 | M9 row-delta encoder and decoder | Experimental implementation; round-trip tests pass, vendor byte comparison pending |
-| Linux rawtobr3 data-block framing and page writer | Experimental implementation from target ELF disassembly; golden output capture pending |
+| Linux rawtobr3 data-block framing, page writer and PJL/PCL job builder | Experimental implementation from target ELF disassembly; golden output capture pending |
 | Network discovery and transport | Not implemented |
 | Android PrintService integration | Not implemented |
 
