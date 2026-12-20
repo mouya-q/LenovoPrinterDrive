@@ -72,8 +72,24 @@ jobs:
       - name: Build arm64 JNI library
         run: CARGO_NDK_PLATFORM=24 cargo ndk -t arm64-v8a -o androidApp/src/main/jniLibs build --release --manifest-path android-native/Cargo.toml
 
+      - name: Verify exported JNI symbol
+        shell: bash
+        run: |
+          set -euo pipefail
+          LIB="androidApp/src/main/jniLibs/arm64-v8a/liblenovo_printer_android.so"
+          test -s "$LIB"
+          readelf --dyn-syms --wide "$LIB" | grep -F "Java_dev_mouya_lenovoprinter_NativePrinter_nativeBuildExperimentalJob"
+
       - name: Assemble debug APK
         run: ./gradlew --no-daemon :androidApp:assembleDebug
+
+      - name: Verify APK contains arm64 JNI library
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find androidApp/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
+          test -n "$APK"
+          unzip -Z1 "$APK" | grep -Fx "lib/arm64-v8a/liblenovo_printer_android.so"
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
