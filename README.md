@@ -15,6 +15,10 @@ The project is being built from the vendor Linux, Windows, macOS and Android dri
 - An experimental PJL/PCL job builder adds driver flags, media, source, resolution, paper-size commands, copies, manual duplex and job footer.
 - Page assembly follows the target ELF disassembly but still needs byte-for-byte comparison with the original filter. Network discovery and transport are not implemented.
 
+## Android app
+
+The `:androidApp` module uses Compose Miuix. It currently provides local PDF/image selection and preview, persisted device address and print options, and a print queue placeholder. Actual printing stays disabled until the raster/JNI and network transport path is validated against the vendor driver.
+
 ## Build
 
 ```sh
