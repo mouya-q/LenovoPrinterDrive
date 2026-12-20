@@ -209,13 +209,10 @@ fn read_extended_length(input: &[u8], cursor: &mut usize) -> Result<usize, M9Err
     let mut length = 0usize;
     loop {
         let byte = usize::from(read_byte(input, cursor)?);
-        length = length.checked_add(byte).ok_or(M9Error::RowOverflow)?;
-        if byte != 0xFF {
-            return Ok(length);
-        }
-        length = length.checked_add(0).ok_or(M9Error::RowOverflow)?;
-        if *cursor >= input.len() {
-            return Err(M9Error::TruncatedInput);
+        if byte == 0xFF {
+            length = length.checked_add(255).ok_or(M9Error::RowOverflow)?;
+        } else {
+            return length.checked_add(byte).ok_or(M9Error::RowOverflow);
         }
     }
 }
