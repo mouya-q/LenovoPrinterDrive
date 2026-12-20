@@ -27,5 +27,5 @@ android {
 dependencies {
     implementation("androidx.activity:activity-compose:1.13.1")
     implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.5-rc06")
-    implementation("org.jetbrains.compose.material:material-icons-extended:1.13.0")
+    implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5-rc06")
 }
