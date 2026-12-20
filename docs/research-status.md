@@ -26,7 +26,8 @@ The PPD describes a monochrome device and includes common paper sizes and raster
 | Checked 1-bit row layout | Implemented |
 | Canonical padding, blank-row detection, black-pixel counting and visible inversion | Implemented |
 | Packed and 4-byte-aligned stride calculations | Implemented |
-| Generic 8-bit grayscale ordered dithering | Implemented; vendor matrix and polarity unverified |
+| Generic 8-bit grayscale ordered dithering | Implemented with caller-supplied threshold tiles |
+| Android LenovoPrint gray-to-mono comparator | Implemented; OEM matrix tables remain separate reference data |
 | M9 row-delta encoder and decoder | Experimental implementation; round-trip tests pass, vendor byte comparison pending |
 | Linux rawtobr3 data-block framing and page mode commands | Implemented from target ELF disassembly; golden output capture pending |
 | Network discovery and transport | Not implemented |
