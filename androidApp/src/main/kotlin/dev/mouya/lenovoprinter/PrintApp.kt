@@ -173,6 +173,7 @@ fun PrintApp() {
                 AppTab.Print -> PrintScreen(
                     selectedDocumentName = selectedDocumentName,
                     hasDocument = selectedDocumentUri != null,
+                    documentUri = selectedDocumentUri,
                     printerAddress = savedAddress,
                     paperIndex = paperIndex,
                     resolutionIndex = resolutionIndex,
@@ -221,6 +222,7 @@ fun PrintApp() {
 private fun PrintScreen(
     selectedDocumentName: String?,
     hasDocument: Boolean,
+    documentUri: String?,
     printerAddress: String?,
     paperIndex: Int,
     resolutionIndex: Int,
@@ -292,6 +294,13 @@ private fun PrintScreen(
                 Text(if (selectedDocumentName == null) "Choose document" else "Change document")
             }
         }
+    }
+
+    if (documentUri != null && selectedDocumentName != null) {
+        DocumentPreviewCard(
+            uriString = documentUri,
+            displayName = selectedDocumentName,
+        )
     }
 
     SmallTitle(text = "Print settings")
