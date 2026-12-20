@@ -28,7 +28,7 @@ The PPD describes a monochrome device and includes common paper sizes and raster
 | Packed and 4-byte-aligned stride calculations | Implemented |
 | Generic 8-bit grayscale ordered dithering | Implemented; vendor matrix and polarity unverified |
 | M9 row-delta encoder and decoder | Experimental implementation; round-trip tests pass, vendor byte comparison pending |
-| Vendor output framing | Not implemented |
+| Linux rawtobr3 data-block framing and page mode commands | Implemented from target ELF disassembly; golden output capture pending |
 | Network discovery and transport | Not implemented |
 | Android PrintService integration | Not implemented |
 
@@ -42,7 +42,7 @@ No model-specific byte stream should be sent to a physical printer until all of 
 4. Byte-for-byte comparison against the reference output.
 5. A controlled physical print test.
 
-Static disassembly can guide implementation, but it is not a substitute for reference-output comparison. Do not infer a network protocol or port from a function name or installer service declaration.
+The Linux framing layer now follows the exact structure recovered from the M7206W rawtobr3 binary, but it has not been compared with a captured run of that binary. Static disassembly can guide implementation, but it is not a substitute for reference-output comparison. Do not infer a network protocol or port from a function name or installer service declaration.
 
 ## Reference assets
 
