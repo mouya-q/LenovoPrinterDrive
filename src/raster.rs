@@ -274,8 +274,7 @@ mod tests {
 
     #[test]
     fn visible_inversion_preserves_zero_padding() {
-        let mut page =
-            RasterPage::from_aligned_rows(9, 1, 4, &[0xFF, 0x80, 0xFF, 0xFF]).unwrap();
+        let mut page = RasterPage::from_aligned_rows(9, 1, 4, &[0xFF, 0x80, 0xFF, 0xFF]).unwrap();
         page.invert_visible();
         assert_eq!(page.data(), &[0x00, 0x00, 0x00, 0x00]);
         assert_eq!(page.black_pixel_count(), 0);
