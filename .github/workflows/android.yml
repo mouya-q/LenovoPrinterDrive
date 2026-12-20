@@ -45,6 +45,8 @@ jobs:
           java-version: "21"
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
 
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -68,7 +70,7 @@ jobs:
         run: cargo test --manifest-path android-native/Cargo.toml
 
       - name: Build arm64 JNI library
-        run: cargo ndk -t arm64-v8a -p 24 -o androidApp/src/main/jniLibs build --release --manifest-path android-native/Cargo.toml
+        run: CARGO_NDK_PLATFORM=24 cargo ndk -t arm64-v8a -o androidApp/src/main/jniLibs build --release --manifest-path android-native/Cargo.toml
 
       - name: Assemble debug APK
         run: ./gradlew --no-daemon :androidApp:assembleDebug
