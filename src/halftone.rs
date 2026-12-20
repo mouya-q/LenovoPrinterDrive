@@ -7,6 +7,8 @@ pub enum ThresholdRule {
     DarkerThanThreshold,
     /// Set a black output bit when (255 - gray) is >= the matrix value.
     InvertedGrayAtLeastThreshold,
+    /// Linux rawtobr3 rule: set a black bit when gray is strictly greater than the threshold.
+    M7206wLinuxGreaterThanThreshold,
     /// Android LenovoPrint rule: gray == 0, or (255 - gray) > threshold.
     M7206wAndroid,
 }
@@ -30,6 +32,64 @@ pub struct ThresholdTile<'a> {
 pub struct HalftoneConfig {
     pub output_alignment: usize,
     pub rule: ThresholdRule,
+}
+
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LinuxThresholdTable {
+    EightRows,
+    SixteenA,
+    SixteenB,
+    ThirtyTwoA,
+    ThirtyTwoB,
+}
+
+impl LinuxThresholdTable {
+    pub const fn rows(self) -> usize {
+        match self {
+            Self::EightRows => 8,
+            Self::SixteenA | Self::SixteenB => 16,
+            Self::ThirtyTwoA | Self::ThirtyTwoB => 32,
+        }
+    }
+
+    pub const fn matrix_address(self) -> u32 {
+        match self {
+            Self::EightRows => 0x0805_0540,
+            Self::SixteenA => 0x0805_0640,
+            Self::SixteenB => 0x0805_0840,
+            Self::ThirtyTwoA => 0x0805_0C40,
+            Self::ThirtyTwoB => 0x0805_1040,
+        }
+    }
+
+    pub const fn byte_len(self) -> usize {
+        self.rows() * 32
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LinuxHalftoneProfile {
+    pub table: LinuxThresholdTable,
+}
+
+impl LinuxHalftoneProfile {
+    /// Selects the table using the mode word at config+8 and submode at config+4.
+    pub const fn from_driver_values(mode: u16, submode: u16) -> Self {
+        let table = match mode {
+            2 | 6 => {
+                if submode == 2 || submode == 5 {
+                    LinuxThresholdTable::SixteenB
+                } else {
+                    LinuxThresholdTable::SixteenA
+                }
+            }
+            3 | 5 => LinuxThresholdTable::ThirtyTwoB,
+            4 => LinuxThresholdTable::ThirtyTwoA,
+            _ => LinuxThresholdTable::EightRows,
+        };
+        Self { table }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -80,6 +140,38 @@ pub fn halftone_gray8(
     tile: ThresholdTile<'_>,
     config: HalftoneConfig,
 ) -> Result<RasterPage, HalftoneError> {
+    halftone_gray8_with_row_offset(image, tile, config, 0)
+}
+
+/// Linux rawtobr3 path. The selected table must be 32 columns wide and have
+/// the row count prescribed by the driver mode. The matrix row counter is
+/// incremented before the first raster row, and the output is 4-byte aligned.
+pub fn halftone_gray8_linux(
+    image: GrayImage<'_>,
+    tile: ThresholdTile<'_>,
+    profile: LinuxHalftoneProfile,
+) -> Result<RasterPage, HalftoneError> {
+    if tile.width != 32 || tile.height != profile.table.rows() {
+        return Err(HalftoneError::InvalidMatrix);
+    }
+
+    halftone_gray8_with_row_offset(
+        image,
+        tile,
+        HalftoneConfig {
+            output_alignment: 4,
+            rule: ThresholdRule::M7206wLinuxGreaterThanThreshold,
+        },
+        1,
+    )
+}
+
+fn halftone_gray8_with_row_offset(
+    image: GrayImage<'_>,
+    tile: ThresholdTile<'_>,
+    config: HalftoneConfig,
+    row_offset: usize,
+) -> Result<RasterPage, HalftoneError> {
     if image.width == 0 || image.height == 0 {
         return Err(HalftoneError::ZeroDimension);
     }
@@ -123,7 +215,7 @@ pub fn halftone_gray8(
     for y in 0..image.height {
         let input_row = y * image.stride;
         let output_row = y * stride;
-        let matrix_y = y % tile.height;
+        let matrix_y = (y % tile.height + row_offset % tile.height) % tile.height;
 
         for x in 0..image.width {
             let gray = image.data[input_row + x];
@@ -131,6 +223,7 @@ pub fn halftone_gray8(
             let black = match config.rule {
                 ThresholdRule::DarkerThanThreshold => gray <= threshold,
                 ThresholdRule::InvertedGrayAtLeastThreshold => 255 - gray >= threshold,
+                ThresholdRule::M7206wLinuxGreaterThanThreshold => gray > threshold,
                 ThresholdRule::M7206wAndroid => gray == 0 || 255 - gray > threshold,
             };
             if black {
@@ -227,6 +320,69 @@ mod tests {
         .unwrap();
 
         assert_eq!(page.data(), &[0b1010_0000]);
+    }
+
+
+    #[test]
+    fn linux_profile_selects_vendor_matrix_geometry() {
+        assert_eq!(
+            LinuxHalftoneProfile::from_driver_values(2, 2).table,
+            LinuxThresholdTable::SixteenB
+        );
+        assert_eq!(
+            LinuxHalftoneProfile::from_driver_values(6, 5).table,
+            LinuxThresholdTable::SixteenB
+        );
+        assert_eq!(
+            LinuxHalftoneProfile::from_driver_values(2, 3).table,
+            LinuxThresholdTable::SixteenA
+        );
+        assert_eq!(
+            LinuxHalftoneProfile::from_driver_values(3, 0).table,
+            LinuxThresholdTable::ThirtyTwoB
+        );
+        assert_eq!(
+            LinuxHalftoneProfile::from_driver_values(5, 0).table,
+            LinuxThresholdTable::ThirtyTwoB
+        );
+        assert_eq!(
+            LinuxHalftoneProfile::from_driver_values(4, 0).table,
+            LinuxThresholdTable::ThirtyTwoA
+        );
+        assert_eq!(
+            LinuxHalftoneProfile::from_driver_values(1, 0).table,
+            LinuxThresholdTable::EightRows
+        );
+    }
+
+    #[test]
+    fn linux_halftone_uses_strict_comparison_and_starts_on_matrix_row_one() {
+        let pixels = [100u8; 16];
+        let mut thresholds = vec![0u8; 32 * 16];
+        thresholds[32..64].fill(100);
+        let page = halftone_gray8_linux(
+            image(&pixels, 8, 2, 8),
+            tile(&thresholds, 32, 16),
+            LinuxHalftoneProfile::from_driver_values(2, 2),
+        )
+        .unwrap();
+
+        assert_eq!(page.layout().stride, 4);
+        assert_eq!(page.data(), &[0, 0, 0, 0, 0xFF, 0, 0, 0]);
+    }
+
+    #[test]
+    fn linux_halftone_rejects_wrong_matrix_geometry() {
+        let pixels = [0u8; 8];
+        let thresholds = vec![0u8; 8 * 8];
+        assert_eq!(
+            halftone_gray8_linux(
+                image(&pixels, 8, 1, 8),
+                tile(&thresholds, 8, 8),
+                LinuxHalftoneProfile::from_driver_values(2, 2)
+            ),
+            Err(HalftoneError::InvalidMatrix)
+        );
     }
 
     #[test]
