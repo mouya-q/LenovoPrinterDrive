@@ -811,7 +811,7 @@ mod tests {
         );
         assert_eq!(SleepTimeout::PrinterDefault.driver_value(), 0);
         assert_eq!(SleepTimeout::Minutes(5).driver_value(), 5);
-        assert_eq!(DuplexMode::ManualLongEdge.driver_enabled(), true);
+        assert!(DuplexMode::ManualLongEdge.driver_enabled());
         assert_eq!(DuplexMode::ManualLongEdge.driver_type_index(), 1);
         assert_eq!(DuplexMode::ManualShortEdge.driver_type_index(), 2);
         assert_eq!(
