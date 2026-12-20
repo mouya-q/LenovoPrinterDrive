@@ -176,7 +176,7 @@ private fun PrintScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                text = if (printerAddress == null) "No printer selected" else "Lenovo M7206W",
+                text = if (printerAddress == null) "No printer address saved" else "Address saved",
                 style = MiuixTheme.textStyles.title2,
             )
             Text(
