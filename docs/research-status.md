@@ -24,8 +24,9 @@ The PPD describes a monochrome device and includes common paper sizes and raster
 |---|---|
 | Rust crate and CI | Implemented |
 | Checked 1-bit row layout | Implemented |
+| Canonical padding, blank-row detection, black-pixel counting and visible inversion | Implemented |
 | Packed and 4-byte-aligned stride calculations | Implemented |
-| Grayscale halftoning | Not implemented |
+| Generic 8-bit grayscale ordered dithering | Implemented; vendor matrix and polarity unverified |
 | M9 compression | Not implemented |
 | Vendor output framing | Not implemented |
 | Network discovery and transport | Not implemented |
