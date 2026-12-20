@@ -27,7 +27,7 @@ The PPD describes a monochrome device and includes common paper sizes and raster
 | Canonical padding, blank-row detection, black-pixel counting and visible inversion | Implemented |
 | Packed and 4-byte-aligned stride calculations | Implemented |
 | Generic 8-bit grayscale ordered dithering | Implemented; vendor matrix and polarity unverified |
-| M9 compression | Not implemented |
+| M9 row-delta encoder and decoder | Experimental implementation; round-trip tests pass, vendor byte comparison pending |
 | Vendor output framing | Not implemented |
 | Network discovery and transport | Not implemented |
 | Android PrintService integration | Not implemented |
