@@ -58,7 +58,7 @@ internal fun DocumentPreviewCard(
                 loadDocumentPreview(context, Uri.parse(uriString), displayName)
             }
         }.fold(
-            onSuccess = PreviewState::Ready,
+            onSuccess = { PreviewState.Ready(it) },
             onFailure = { PreviewState.Failed },
         )
     }
