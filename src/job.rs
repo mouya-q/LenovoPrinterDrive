@@ -195,13 +195,18 @@ pub fn build_job_preamble(
     }
 
     output.extend_from_slice(ORIENTATION_PORTRAIT);
-    output.extend_from_slice(b"@PJL SET PAPER = ");
-    output.extend_from_slice(settings.paper.driver_name().as_bytes());
-    output.push(b'\n');
+    if settings.paper.pcl_size_command().is_none() {
+        output.extend_from_slice(b"@PJL SET PAPER = ");
+        output.extend_from_slice(settings.paper.driver_name().as_bytes());
+        output.push(b'\n');
+    }
     output.extend_from_slice(PAGE_PROTECT_AUTO);
     output.extend_from_slice(PJL_ENTER_PCL);
     output.extend_from_slice(PCL_RESET);
 
+    if let Some(paper_command) = settings.paper.pcl_size_command() {
+        output.extend_from_slice(paper_command);
+    }
     append_pcl_resolution(&mut output, settings.resolution);
 
     if let Some(manual_feed) = settings.source.manual_feed_pcl_command() {
@@ -316,6 +321,26 @@ mod tests {
         assert!(output.windows(29).any(|part| part == b"@PJL SET MEDIATYPE = REGULAR\n"));
         assert!(!output.ends_with(PCL_RESET));
         assert!(output.windows(2).any(|part| part == b"\x1bE"));
+    }
+
+    #[test]
+    fn paper_commands_follow_rawtobr3_table() {
+        let a4 = build_job_preamble(PrintSettings::default(), DriverFlags::default()).unwrap();
+        assert!(a4.windows(b"\x1b&l4096a26a6d1E".len())
+            .any(|part| part == b"\x1b&l4096a26a6d1E"));
+        assert!(!a4.windows(b"@PJL SET PAPER = A4\n".len())
+            .any(|part| part == b"@PJL SET PAPER = A4\n"));
+
+        let folio = build_job_preamble(
+            PrintSettings {
+                paper: crate::settings::PaperSize::Folio,
+                ..PrintSettings::default()
+            },
+            DriverFlags::default(),
+        )
+        .unwrap();
+        assert!(folio.windows(b"@PJL SET PAPER = FOLIO\n".len())
+            .any(|part| part == b"@PJL SET PAPER = FOLIO\n"));
     }
 
     #[test]
