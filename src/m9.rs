@@ -22,7 +22,10 @@ impl fmt::Display for M9Error {
         match self {
             Self::EmptyRow => write!(f, "M9 rows must not be empty"),
             Self::RowWidthMismatch { current, reference } => {
-                write!(f, "row width mismatch: current {current}, reference {reference}")
+                write!(
+                    f,
+                    "row width mismatch: current {current}, reference {reference}"
+                )
             }
             Self::TruncatedInput => write!(f, "M9 row data is truncated"),
             Self::InvalidSegmentCount => write!(f, "M9 segment count is invalid"),
@@ -107,9 +110,7 @@ pub fn encode_row_delta(current: &[u8], reference: &[u8]) -> Result<Vec<u8>, M9E
         }
 
         let mut skip = 0usize;
-        while position + skip < width
-            && current[position + skip] == reference[position + skip]
-        {
+        while position + skip < width && current[position + skip] == reference[position + skip] {
             skip += 1;
         }
         position += skip;
@@ -179,11 +180,7 @@ pub fn encode_row_delta(current: &[u8], reference: &[u8]) -> Result<Vec<u8>, M9E
                 }
 
                 cursor = next_repeat;
-                push_literal(
-                    &mut output,
-                    first_segment_skip,
-                    &current[start..cursor],
-                );
+                push_literal(&mut output, first_segment_skip, &current[start..cursor]);
             }
 
             segment_count += 1;
@@ -286,7 +283,9 @@ pub fn decode_row_delta(encoded: &[u8], reference: &[u8]) -> Result<Vec<u8>, M9E
             output[position..end].fill(value);
         } else {
             let data_end = cursor.checked_add(length).ok_or(M9Error::TruncatedInput)?;
-            let data = encoded.get(cursor..data_end).ok_or(M9Error::TruncatedInput)?;
+            let data = encoded
+                .get(cursor..data_end)
+                .ok_or(M9Error::TruncatedInput)?;
             output[position..end].copy_from_slice(data);
             cursor = data_end;
         }
