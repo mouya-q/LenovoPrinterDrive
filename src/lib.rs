@@ -15,8 +15,8 @@ pub use halftone::{
 pub use page::{M7206wPageWriter, PageError, PageMarker, RowMarkerMode};
 pub use raster::{RasterError, RasterLayout, RasterPage};
 pub use settings::{
-    DuplexMode, MediaType, PaperSize, PaperSource, PrintResolution, PrintSettings,
-    SettingsError, SleepTimeout,
+    DuplexMode, MediaType, PaperSize, PaperSource, PrintResolution, PrintSettings, SettingsError,
+    SleepTimeout,
 };
 
 /// Driver implementation status. The row codec remains experimental until
