@@ -112,3 +112,30 @@ pub extern "system" fn Java_dev_mouya_lenovoprinter_NativePrinter_nativeBuildExp
 
     output_array.into_raw()
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_ui_indices_build_an_experimental_job() {
+        let output = build_experimental_job(0, 1, 0, 1, 0, 1, vec![0x80]).unwrap();
+        assert!(output.starts_with(b"\x1b%-12345X"));
+        assert!(output.ends_with(b"\x1b%-12345X"));
+    }
+
+    #[test]
+    fn rejects_indices_outside_the_rust_option_tables() {
+        assert!(build_experimental_job(99, 1, 0, 1, 0, 1, vec![0x80]).is_err());
+        assert!(build_experimental_job(0, 99, 0, 1, 0, 1, vec![0x80]).is_err());
+        assert!(build_experimental_job(0, 1, 99, 1, 0, 1, vec![0x80]).is_err());
+    }
+
+    #[test]
+    fn rejects_invalid_copy_counts_and_raster_layouts() {
+        assert!(build_experimental_job(0, 1, 0, 0, 0, 1, vec![0x80]).is_err());
+        assert!(build_experimental_job(0, 1, 0, 1000, 0, 1, vec![0x80]).is_err());
+        assert!(build_experimental_job(0, 1, 0, 1, 0, 2, vec![0x80]).is_err());
+    }
+}
