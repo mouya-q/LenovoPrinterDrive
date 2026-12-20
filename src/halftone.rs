@@ -34,7 +34,6 @@ pub struct HalftoneConfig {
     pub rule: ThresholdRule,
 }
 
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LinuxThresholdTable {
     EightRows,
@@ -321,7 +320,6 @@ mod tests {
 
         assert_eq!(page.data(), &[0b1010_0000]);
     }
-
 
     #[test]
     fn linux_profile_selects_vendor_matrix_geometry() {
