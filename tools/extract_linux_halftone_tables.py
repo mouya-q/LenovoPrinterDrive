@@ -10,7 +10,9 @@ import struct
 import sys
 from pathlib import Path
 
-EXPECTED_BINARY_SHA256 = "e08e9645cc5e6d097e5495b6e4a85542001ce17be312a707164cd5f3bd6afecc"
+EXPECTED_BINARY_SHA256 = (
+    "e08e9645cc5e6d097e5495b6e4a85542001ce17be312a707164cd5f3bd6afecc"
+)
 
 TABLES = {
     "linux-8-row": (0x08050540, 8, 32),
@@ -25,7 +27,7 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def parse_rodata(data: bytes) -> tuple[int, int]:
+def parse_rodata(data: bytes) -> tuple[int, int, int]:
     if len(data) < 52 or data[:4] != b"\x7fELF":
         raise ValueError("input is not an ELF file")
     if data[4] != 1 or data[5] != 1:
@@ -61,7 +63,7 @@ def parse_rodata(data: bytes) -> tuple[int, int]:
             continue
         name = names[name_offset:end]
         if name == b".rodata":
-            return header[3], header[4]
+            return header[3], header[4], header[5]
     raise ValueError("ELF has no .rodata section")
 
 
@@ -74,7 +76,7 @@ def extract(binary: Path, output_dir: Path, allow_other_build: bool) -> dict:
             "pass --allow-other-build only after checking the ELF layout"
         )
 
-    rodata_vaddr, rodata_offset = parse_rodata(data)
+    rodata_vaddr, rodata_offset, rodata_size = parse_rodata(data)
     output_dir.mkdir(parents=True, exist_ok=True)
     manifest = {
         "source": str(binary),
@@ -87,7 +89,13 @@ def extract(binary: Path, output_dir: Path, allow_other_build: bool) -> dict:
         length = rows * columns
         start = rodata_offset + address - rodata_vaddr
         end = start + length
-        if start < rodata_offset or end > len(data):
+        relative_end = address - rodata_vaddr + length
+        if (
+            address < rodata_vaddr
+            or relative_end > rodata_size
+            or start < rodata_offset
+            or end > len(data)
+        ):
             raise ValueError(f"{name}: table range is outside .rodata")
         raw = data[start:end]
         filename = f"{name}.bin"
