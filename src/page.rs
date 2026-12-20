@@ -45,7 +45,10 @@ impl fmt::Display for PageError {
         match self {
             Self::EmptyRow => write!(f, "page row must not be empty"),
             Self::RowWidthMismatch { expected, actual } => {
-                write!(f, "page row width mismatch: expected {expected}, got {actual}")
+                write!(
+                    f,
+                    "page row width mismatch: expected {expected}, got {actual}"
+                )
             }
             Self::M9(error) => write!(f, "{error}"),
             Self::Framing(error) => write!(f, "{error}"),
@@ -126,8 +129,7 @@ impl M7206wPageWriter {
         let record = if row.iter().all(|byte| *byte == 0) {
             vec![PageMarker::BlankRow.byte()]
         } else {
-            let reset_reference =
-                self.row_index == 0 || self.framer.save_call_count() & 0x7F == 0;
+            let reset_reference = self.row_index == 0 || self.framer.save_call_count() & 0x7F == 0;
 
             let inverted_reference;
             let reference = if reset_reference {
