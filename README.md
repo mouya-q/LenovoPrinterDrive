@@ -12,6 +12,7 @@ The project is being built from the vendor Linux, Windows, macOS and Android dri
 - An experimental M9 row-delta encoder/decoder with internal round-trip tests; vendor byte comparison is pending.
 - M7206W settings model: paper dimensions, five Linux resolution modes, media, paper source, copies, sleep, toner-save and host-side manual duplex.
 - An experimental Linux page writer combines M9 rows, FF/00 row markers, complement-reference resets and rawtobr3 data-block framing.
+- An experimental PJL/PCL job builder adds driver flags, media, source, resolution, paper-size commands, copies, manual duplex and job footer.
 - Page assembly follows the target ELF disassembly but still needs byte-for-byte comparison with the original filter. Network discovery and transport are not implemented.
 
 ## Build
@@ -40,6 +41,10 @@ cargo run --release --bin m7206w-page-probe -- 624 page-600dpi.bin page-stream.b
 ```
 
 The default marker mode is `standard`; `zero-before-odd` and `zero-after` expose two mode-specific row marker patterns recovered from the Linux filter. The generated stream contains raster mode entry, framed row records and the page trailer. It does not contain the job's paper, media or resolution setup commands.
+
+## Job command reconstruction
+
+BeginSendData and the M7206W paper-size command branches are documented in [rawtobr3 job commands](docs/RAWTOBR3_JOB_COMMANDS.md). The current builder still needs byte-for-byte comparison with the vendor filter.
 
 ## Complete job probe
 
