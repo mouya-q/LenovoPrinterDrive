@@ -1,0 +1,506 @@
+//! M7206W driver options recovered from brM7206Wfunc, brM7206Wrc,
+//! paperinf and the M7206W Linux filter scripts.
+
+use std::fmt;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PaperSize {
+    A4,
+    Letter,
+    Legal,
+    Folio,
+    Executive,
+    A5,
+    A6,
+    B5,
+    JisB5,
+    B6,
+    C5,
+    Dl,
+    Com10,
+    Monarch,
+    Postcard,
+    Photo4x6,
+    Dhao,
+    You4,
+    Custom(u8),
+}
+
+impl PaperSize {
+    pub const ALL: [Self; 28] = [
+        Self::A4,
+        Self::Letter,
+        Self::Legal,
+        Self::Folio,
+        Self::Executive,
+        Self::A5,
+        Self::A6,
+        Self::B5,
+        Self::JisB5,
+        Self::B6,
+        Self::C5,
+        Self::Dl,
+        Self::Com10,
+        Self::Monarch,
+        Self::Postcard,
+        Self::Photo4x6,
+        Self::Dhao,
+        Self::You4,
+        Self::Custom(0),
+        Self::Custom(1),
+        Self::Custom(2),
+        Self::Custom(3),
+        Self::Custom(4),
+        Self::Custom(5),
+        Self::Custom(6),
+        Self::Custom(7),
+        Self::Custom(8),
+        Self::Custom(9),
+    ];
+
+    pub const fn driver_name(self) -> &'static str {
+        match self {
+            Self::A4 => "A4",
+            Self::Letter => "Letter",
+            Self::Legal => "Legal",
+            Self::Folio => "FOLIO",
+            Self::Executive => "Exective",
+            Self::A5 => "A5",
+            Self::A6 => "A6",
+            Self::B5 => "B5",
+            Self::JisB5 => "JISB5",
+            Self::B6 => "B6",
+            Self::C5 => "C5",
+            Self::Dl => "DL",
+            Self::Com10 => "Com-10",
+            Self::Monarch => "Monarch",
+            Self::Postcard => "Postcard",
+            Self::Photo4x6 => "PC4x6",
+            Self::Dhao => "DHagaki",
+            Self::You4 => "EnvYou4",
+            Self::Custom(_) => "CUSTOM",
+        }
+    }
+
+    pub const fn display_name(self) -> &'static str {
+        match self {
+            Self::A4 => "A4",
+            Self::Letter => "Letter",
+            Self::Legal => "Legal",
+            Self::Folio => "Folio",
+            Self::Executive => "Executive",
+            Self::A5 => "A5",
+            Self::A6 => "A6",
+            Self::B5 => "B5",
+            Self::JisB5 => "JIS B5",
+            Self::B6 => "B6",
+            Self::C5 => "C5",
+            Self::Dl => "DL",
+            Self::Com10 => "Com-10",
+            Self::Monarch => "Monarch",
+            Self::Postcard => "Postcard",
+            Self::Photo4x6 => "Photo 4 × 6",
+            Self::Dhao => "Japanese postcard",
+            Self::You4 => "You 4",
+            Self::Custom(0) => "Custom 0",
+            Self::Custom(1) => "Custom 1",
+            Self::Custom(2) => "Custom 2",
+            Self::Custom(3) => "Custom 3",
+            Self::Custom(4) => "Custom 4",
+            Self::Custom(5) => "Custom 5",
+            Self::Custom(6) => "Custom 6",
+            Self::Custom(7) => "Custom 7",
+            Self::Custom(8) => "Custom 8",
+            Self::Custom(9) => "Custom 9",
+            Self::Custom(_) => "Custom",
+        }
+    }
+
+    /// Raster dimensions from paperinf, in pixels at 600 dpi.
+    ///
+    /// Custom entries are placeholders in the vendor table and currently
+    /// inherit the A4 dimensions. They are not true user-defined dimensions.
+    pub const fn dimensions_at_600_dpi(self) -> (u32, u32) {
+        match self {
+            Self::A4 | Self::Custom(_) => (4961, 7016),
+            Self::Letter => (5100, 6600),
+            Self::Legal => (5100, 8400),
+            Self::Folio => (5100, 7800),
+            Self::Executive => (4350, 6300),
+            Self::A5 => (3505, 4960),
+            Self::A6 => (2480, 3496),
+            Self::B5 => (4157, 5900),
+            Self::JisB5 => (4299, 6071),
+            Self::B6 => (2953, 4157),
+            Self::C5 => (3835, 5410),
+            Self::Dl => (2599, 5194),
+            Self::Com10 => (2475, 5700),
+            Self::Monarch => (2325, 4500),
+            Self::Postcard => (2362, 3496),
+            Self::Photo4x6 => (2409, 3591),
+            Self::Dhao => (4724, 3496),
+            Self::You4 => (2480, 5551),
+        }
+    }
+
+    pub const fn is_custom(self) -> bool {
+        matches!(self, Self::Custom(_))
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PrintResolution {
+    Dpi300,
+    Dpi600,
+    Dpi1200,
+    Hq1200A,
+    Hq1200B,
+}
+
+impl PrintResolution {
+    pub const ALL: [Self; 5] = [
+        Self::Dpi300,
+        Self::Dpi600,
+        Self::Dpi1200,
+        Self::Hq1200A,
+        Self::Hq1200B,
+    ];
+
+    pub const fn driver_name(self) -> &'static str {
+        match self {
+            Self::Dpi300 => "300",
+            Self::Dpi600 => "600",
+            Self::Dpi1200 => "1200",
+            Self::Hq1200A => "HQ1200A",
+            Self::Hq1200B => "HQ1200B",
+        }
+    }
+
+    pub const fn nominal_dpi(self) -> u16 {
+        match self {
+            Self::Dpi300 => 300,
+            Self::Dpi600 => 600,
+            Self::Dpi1200 | Self::Hq1200A | Self::Hq1200B => 1200,
+        }
+    }
+
+    /// Applies the integer scaling used by psconvert2 to paperinf dimensions.
+    pub const fn raster_dimensions(self, paper: PaperSize) -> (u32, u32) {
+        let (width, height) = paper.dimensions_at_600_dpi();
+        match self {
+            Self::Dpi300 => (width / 2, height / 2),
+            Self::Dpi600 => (width, height),
+            Self::Dpi1200 | Self::Hq1200A | Self::Hq1200B => {
+                (width * 2, height * 2)
+            }
+        }
+    }
+
+    pub const fn linux_resolution_index(self) -> u8 {
+        match self {
+            Self::Dpi300 => 1,
+            Self::Dpi600 => 2,
+            Self::Dpi1200 => 3,
+            Self::Hq1200A => 4,
+            Self::Hq1200B => 5,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PaperSource {
+    Manual,
+    Tray1,
+    Tray2,
+    Tray3,
+    MpTray,
+    AutoSelect,
+}
+
+impl PaperSource {
+    pub const ALL: [Self; 6] = [
+        Self::Manual,
+        Self::Tray1,
+        Self::Tray2,
+        Self::Tray3,
+        Self::MpTray,
+        Self::AutoSelect,
+    ];
+
+    pub const fn driver_name(self) -> &'static str {
+        match self {
+            Self::Manual => "Manual",
+            Self::Tray1 => "Tray1",
+            Self::Tray2 => "Tray2",
+            Self::Tray3 => "Tray3",
+            Self::MpTray => "MpTray",
+            Self::AutoSelect => "AutoSelect",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum MediaType {
+    PlainPaper,
+    ThinPaper,
+    ThickPaper,
+    ThickerPaper,
+    BondPaper,
+    Transparencies,
+    Envelopes,
+    EnvelopeThick,
+    EnvelopeThin,
+    Recycled,
+}
+
+impl MediaType {
+    pub const ALL: [Self; 10] = [
+        Self::PlainPaper,
+        Self::ThinPaper,
+        Self::ThickPaper,
+        Self::ThickerPaper,
+        Self::BondPaper,
+        Self::Transparencies,
+        Self::Envelopes,
+        Self::EnvelopeThick,
+        Self::EnvelopeThin,
+        Self::Recycled,
+    ];
+
+    pub const fn driver_name(self) -> &'static str {
+        match self {
+            Self::PlainPaper => "PlainPaper",
+            Self::ThinPaper => "ThinPaper",
+            Self::ThickPaper => "ThickPaper",
+            Self::ThickerPaper => "Thicker Paper",
+            Self::BondPaper => "BondPaper",
+            Self::Transparencies => "Transparencies",
+            Self::Envelopes => "Envelopes",
+            Self::EnvelopeThick => "Env.Thick",
+            Self::EnvelopeThin => "Env.Thin",
+            Self::Recycled => "Recycled",
+        }
+    }
+}
+
+/// M7206W is configured for manual duplex in the Windows model profile.
+/// This is a host-side refeed workflow, not an automatic duplex unit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum DuplexMode {
+    #[default]
+    Off,
+    ManualLongEdge,
+    ManualShortEdge,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SleepTimeout {
+    PrinterDefault,
+    Minutes(u8),
+}
+
+impl SleepTimeout {
+    pub const fn is_valid(self) -> bool {
+        match self {
+            Self::PrinterDefault => true,
+            Self::Minutes(minutes) => minutes >= 1 && minutes <= 99,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PrintSettings {
+    pub paper: PaperSize,
+    pub resolution: PrintResolution,
+    pub source: PaperSource,
+    pub media: MediaType,
+    pub duplex: DuplexMode,
+    pub copies: u16,
+    pub toner_save: bool,
+    pub sleep: SleepTimeout,
+}
+
+impl Default for PrintSettings {
+    fn default() -> Self {
+        Self {
+            paper: PaperSize::A4,
+            resolution: PrintResolution::Dpi600,
+            source: PaperSource::Tray1,
+            media: MediaType::PlainPaper,
+            duplex: DuplexMode::Off,
+            copies: 1,
+            toner_save: false,
+            sleep: SleepTimeout::PrinterDefault,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SettingsError {
+    InvalidCopies(u16),
+    InvalidSleepTimeout(SleepTimeout),
+    InvalidCustomPaper(u8),
+}
+
+impl fmt::Display for SettingsError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidCopies(copies) => {
+                write!(f, "copy count must be between 1 and 999, got {copies}")
+            }
+            Self::InvalidSleepTimeout(timeout) => {
+                write!(f, "sleep timeout is not supported: {timeout:?}")
+            }
+            Self::InvalidCustomPaper(index) => {
+                write!(f, "custom paper index must be between 0 and 9, got {index}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for SettingsError {}
+
+impl PrintSettings {
+    pub fn validate(self) -> Result<Self, SettingsError> {
+        if !(1..=999).contains(&self.copies) {
+            return Err(SettingsError::InvalidCopies(self.copies));
+        }
+        if !self.sleep.is_valid() {
+            return Err(SettingsError::InvalidSleepTimeout(self.sleep));
+        }
+        if let PaperSize::Custom(index) = self.paper {
+            if index > 9 {
+                return Err(SettingsError::InvalidCustomPaper(index));
+            }
+        }
+        Ok(self)
+    }
+
+    pub const fn raster_dimensions(self) -> (u32, u32) {
+        self.resolution.raster_dimensions(self.paper)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn defaults_match_m7206w_linux_rc() {
+        assert_eq!(
+            PrintSettings::default(),
+            PrintSettings {
+                paper: PaperSize::A4,
+                resolution: PrintResolution::Dpi600,
+                source: PaperSource::Tray1,
+                media: MediaType::PlainPaper,
+                duplex: DuplexMode::Off,
+                copies: 1,
+                toner_save: false,
+                sleep: SleepTimeout::PrinterDefault,
+            }
+        );
+    }
+
+    #[test]
+    fn a4_raster_dimensions_follow_psconvert2() {
+        assert_eq!(
+            PrintResolution::Dpi300.raster_dimensions(PaperSize::A4),
+            (2480, 3508)
+        );
+        assert_eq!(
+            PrintResolution::Dpi600.raster_dimensions(PaperSize::A4),
+            (4961, 7016)
+        );
+        assert_eq!(
+            PrintResolution::Dpi1200.raster_dimensions(PaperSize::A4),
+            (9922, 14032)
+        );
+    }
+
+    #[test]
+    fn hq1200_variants_use_the_vendor_1200_raster_geometry() {
+        assert_eq!(
+            PrintResolution::Hq1200A.raster_dimensions(PaperSize::A4),
+            (9922, 14032)
+        );
+        assert_eq!(
+            PrintResolution::Hq1200B.raster_dimensions(PaperSize::A4),
+            (9922, 14032)
+        );
+        assert_eq!(PrintResolution::Hq1200A.linux_resolution_index(), 4);
+        assert_eq!(PrintResolution::Hq1200B.linux_resolution_index(), 5);
+    }
+
+    #[test]
+    fn letter_and_legal_dimensions_match_paperinf() {
+        assert_eq!(
+            PaperSize::Letter.dimensions_at_600_dpi(),
+            (5100, 6600)
+        );
+        assert_eq!(
+            PrintResolution::Dpi300.raster_dimensions(PaperSize::Legal),
+            (2550, 4200)
+        );
+    }
+
+    #[test]
+    fn custom_sizes_are_placeholders_not_user_defined_dimensions() {
+        assert!(PaperSize::Custom(3).is_custom());
+        assert_eq!(PaperSize::Custom(3).dimensions_at_600_dpi(), (4961, 7016));
+        assert_eq!(PaperSize::Custom(10).driver_name(), "CUSTOM");
+        assert_eq!(
+            PrintSettings {
+                paper: PaperSize::Custom(10),
+                ..PrintSettings::default()
+            }
+            .validate(),
+            Err(SettingsError::InvalidCustomPaper(10))
+        );
+    }
+
+    #[test]
+    fn validates_copy_count_and_sleep_timeout() {
+        assert_eq!(
+            PrintSettings {
+                copies: 0,
+                ..PrintSettings::default()
+            }
+            .validate(),
+            Err(SettingsError::InvalidCopies(0))
+        );
+        assert_eq!(
+            PrintSettings {
+                copies: 999,
+                sleep: SleepTimeout::Minutes(99),
+                ..PrintSettings::default()
+            }
+            .validate()
+            .unwrap()
+            .copies,
+            999
+        );
+        assert_eq!(
+            PrintSettings {
+                sleep: SleepTimeout::Minutes(100),
+                ..PrintSettings::default()
+            }
+            .validate(),
+            Err(SettingsError::InvalidSleepTimeout(SleepTimeout::Minutes(100)))
+        );
+    }
+
+    #[test]
+    fn manual_duplex_is_not_automatic_duplex() {
+        assert_eq!(DuplexMode::ManualLongEdge, DuplexMode::ManualLongEdge);
+        assert_ne!(DuplexMode::ManualLongEdge, DuplexMode::Off);
+    }
+
+    #[test]
+    fn driver_option_lists_have_expected_sizes() {
+        assert_eq!(PaperSize::ALL.len(), 28);
+        assert_eq!(PrintResolution::ALL.len(), 5);
+        assert_eq!(PaperSource::ALL.len(), 6);
+        assert_eq!(MediaType::ALL.len(), 10);
+    }
+}
