@@ -74,12 +74,11 @@ fn halftone_android_rows(
     let height = usize::try_from(height).map_err(|_| "image height is invalid".to_owned())?;
     let input_stride =
         usize::try_from(input_stride).map_err(|_| "input stride is invalid".to_owned())?;
-    let tile_width =
-        usize::try_from(tile_width).map_err(|_| "tile width is invalid".to_owned())?;
+    let tile_width = usize::try_from(tile_width).map_err(|_| "tile width is invalid".to_owned())?;
     let tile_height =
         usize::try_from(tile_height).map_err(|_| "tile height is invalid".to_owned())?;
-    let output_alignment = usize::try_from(output_alignment)
-        .map_err(|_| "output alignment is invalid".to_owned())?;
+    let output_alignment =
+        usize::try_from(output_alignment).map_err(|_| "output alignment is invalid".to_owned())?;
 
     let page = halftone_gray8(
         GrayImage {
@@ -226,17 +225,9 @@ mod tests {
 
     #[test]
     fn android_halftone_applies_the_driver_rule_and_row_alignment() {
-        let rows = halftone_android_rows(
-            vec![0, 254, 253, 255],
-            4,
-            1,
-            4,
-            vec![255, 1, 1, 0],
-            4,
-            1,
-            4,
-        )
-        .unwrap();
+        let rows =
+            halftone_android_rows(vec![0, 254, 253, 255], 4, 1, 4, vec![255, 1, 1, 0], 4, 1, 4)
+                .unwrap();
 
         assert_eq!(rows, vec![0b1010_0000, 0, 0, 0]);
     }
