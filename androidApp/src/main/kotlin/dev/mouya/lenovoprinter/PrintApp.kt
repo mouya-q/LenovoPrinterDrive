@@ -3,6 +3,9 @@ package dev.mouya.lenovoprinter
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.print.PrintAttributes
+import android.print.PrintJob
+import android.print.PrintManager
 import android.provider.OpenableColumns
 import android.util.Patterns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -33,13 +36,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
-import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.NumberPicker
+import top.yukonga.miuix.kmp.basic.NavigationBar
+import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -57,42 +58,6 @@ private enum class AppTab {
     Devices,
     Jobs,
 }
-
-private val paperSizes = listOf(
-    "A4",
-    "Letter",
-    "Legal",
-    "Executive",
-    "A5",
-    "A6",
-    "B5",
-    "JIS B5",
-    "B6",
-    "C5",
-    "DL",
-    "COM-10",
-    "Monarch",
-    "Photo 4 × 6",
-    "Postcard",
-    "Dhao",
-    "You4",
-    "Folio",
-)
-
-private val resolutions = listOf("300 dpi", "600 dpi", "1200 dpi", "HQ1200A", "HQ1200B")
-
-private val mediaTypes = listOf(
-    "Plain paper",
-    "Thin paper",
-    "Thick paper",
-    "Thicker paper",
-    "Bond paper",
-    "Transparency",
-    "Envelope",
-    "Thick envelope",
-    "Thin envelope",
-    "Recycled",
-)
 
 @Composable
 fun PrintApp() {
@@ -112,50 +77,22 @@ fun PrintApp() {
         mutableStateOf(preferences.getString("printer_address", null))
     }
     var deviceMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var printMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var discoveryMessage by remember { mutableStateOf<String?>(null) }
     var discoveredPrinter by remember { mutableStateOf<PrinterServiceSelection?>(null) }
-    var paperIndex by rememberSaveable {
-        mutableIntStateOf(preferences.getInt("paper_index", 0).coerceIn(paperSizes.indices))
-    }
-    var resolutionIndex by rememberSaveable {
-        mutableIntStateOf(preferences.getInt("resolution_index", 1).coerceIn(resolutions.indices))
-    }
-    var mediaIndex by rememberSaveable {
-        mutableIntStateOf(preferences.getInt("media_index", 0).coerceIn(mediaTypes.indices))
-    }
-    var copies by rememberSaveable {
-        mutableIntStateOf(preferences.getInt("copies", 1).coerceIn(1, 999))
-    }
-    var tonerSave by rememberSaveable {
-        mutableStateOf(preferences.getBoolean("toner_save", false))
-    }
 
-    LaunchedEffect(
-        selectedDocumentUri,
-        selectedDocumentName,
-        savedAddress,
-        paperIndex,
-        resolutionIndex,
-        mediaIndex,
-        copies,
-        tonerSave,
-    ) {
+    LaunchedEffect(selectedDocumentUri, selectedDocumentName, savedAddress) {
         preferences.edit()
             .putString("document_uri", selectedDocumentUri)
             .putString("document_name", selectedDocumentName)
             .putString("printer_address", savedAddress)
-            .putInt("paper_index", paperIndex)
-            .putInt("resolution_index", resolutionIndex)
-            .putInt("media_index", mediaIndex)
-            .putInt("copies", copies)
-            .putBoolean("toner_save", tonerSave)
             .apply()
     }
 
     val discoverPrinter = rememberSystemPrinterPicker(
         onSelected = {
             discoveredPrinter = it
-            discoveryMessage = "Service selected. Connection has not been tested."
+            discoveryMessage = "已选择服务，尚未验证连接。"
         },
         onStatus = { discoveryMessage = it },
     )
@@ -172,6 +109,50 @@ fun PrintApp() {
             }
             selectedDocumentUri = uri.toString()
             selectedDocumentName = queryDisplayName(context, uri)
+            printMessage = null
+        }
+    }
+
+    val startSystemPrint: () -> Unit = {
+        val uriString = selectedDocumentUri
+        val displayName = selectedDocumentName
+        if (uriString.isNullOrBlank() || displayName.isNullOrBlank()) {
+            printMessage = "请先选择文件。"
+        } else {
+            val manager = runCatching {
+                context.getSystemService(PrintManager::class.java)
+            }.getOrNull()
+            if (manager == null) {
+                printMessage = "当前设备没有可用的 Android 打印服务。"
+            } else {
+                runCatching {
+                    val attributes = PrintAttributes.Builder()
+                        .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                        .setResolution(
+                            PrintAttributes.Resolution(
+                                "lenovo-local-300dpi",
+                                "300 dpi",
+                                300,
+                                300,
+                            ),
+                        )
+                        .setColorMode(PrintAttributes.COLOR_MODE_MONOCHROME)
+                        .build()
+                    manager.print(
+                        displayName,
+                        LocalDocumentPrintAdapter(
+                            context.contentResolver,
+                            Uri.parse(uriString),
+                            displayName,
+                        ),
+                        attributes,
+                    )
+                }.onSuccess {
+                    printMessage = "已打开系统打印预览。请在系统界面选择本地打印机并确认。"
+                }.onFailure { error ->
+                    printMessage = "无法启动系统打印：" + (error.message ?: "未知错误")
+                }
+            }
         }
     }
 
@@ -180,34 +161,34 @@ fun PrintApp() {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = "Lenovo Print",
+                title = "联想打印",
                 expandable = false,
                 subtitle = when (tab) {
-                    AppTab.Print -> "Local printing"
-                    AppTab.Devices -> "Printer setup"
-                    AppTab.Jobs -> "Print queue"
+                    AppTab.Print -> "本地文档打印"
+                    AppTab.Devices -> "打印机设置"
+                    AppTab.Jobs -> "打印任务"
                 },
             )
         },
         bottomBar = {
-            FloatingNavigationBar {
-                FloatingNavigationBarItem(
+            NavigationBar(color = MiuixTheme.colorScheme.surface) {
+                NavigationBarItem(
                     selected = tab == AppTab.Print,
                     onClick = { selectedTab = AppTab.Print.ordinal },
                     icon = MiuixIcons.Symbol.Print.toImageVector(),
-                    label = "Print",
+                    label = "打印",
                 )
-                FloatingNavigationBarItem(
+                NavigationBarItem(
                     selected = tab == AppTab.Devices,
                     onClick = { selectedTab = AppTab.Devices.ordinal },
                     icon = MiuixIcons.Symbol.Device.toImageVector(),
-                    label = "Devices",
+                    label = "设备",
                 )
-                FloatingNavigationBarItem(
+                NavigationBarItem(
                     selected = tab == AppTab.Jobs,
                     onClick = { selectedTab = AppTab.Jobs.ordinal },
                     icon = MiuixIcons.Symbol.Recent.toImageVector(),
-                    label = "Jobs",
+                    label = "任务",
                 )
             }
         },
@@ -224,24 +205,14 @@ fun PrintApp() {
             when (tab) {
                 AppTab.Print -> PrintScreen(
                     selectedDocumentName = selectedDocumentName,
-                    hasDocument = selectedDocumentUri != null,
                     documentUri = selectedDocumentUri,
-                    printerAddress = savedAddress,
-                    discoveredPrinter = discoveredPrinter,
-                    paperIndex = paperIndex,
-                    resolutionIndex = resolutionIndex,
-                    mediaIndex = mediaIndex,
-                    copies = copies,
-                    tonerSave = tonerSave,
-                    onPaperChange = { paperIndex = it },
-                    onResolutionChange = { resolutionIndex = it },
-                    onMediaChange = { mediaIndex = it },
-                    onCopiesChange = { copies = it },
-                    onTonerSaveChange = { tonerSave = it },
+                    printMessage = printMessage,
                     onChooseDocument = {
                         documentPicker.launch(arrayOf("application/pdf", "image/*"))
                     },
+                    onStartPrint = startSystemPrint,
                 )
+
                 AppTab.Devices -> DevicesScreen(
                     addressDraft = addressDraft,
                     savedAddress = savedAddress,
@@ -251,7 +222,7 @@ fun PrintApp() {
                     onDiscoverPrinter = discoverPrinter,
                     onClearDiscoveredPrinter = {
                         discoveredPrinter = null
-                        discoveryMessage = "Selected service cleared."
+                        discoveryMessage = "已清除所选服务。"
                     },
                     onAddressChange = {
                         addressDraft = it
@@ -261,16 +232,17 @@ fun PrintApp() {
                         val address = addressDraft.trim()
                         if (Patterns.IP_ADDRESS.matcher(address).matches()) {
                             savedAddress = address
-                            deviceMessage = "Address saved on this device. Connection has not been tested."
+                            deviceMessage = "地址已保存在本机，尚未测试连接。"
                         } else {
-                            deviceMessage = "Enter a valid IPv4 or IPv6 address."
+                            deviceMessage = "请输入有效的 IPv4 或 IPv6 地址。"
                         }
                     },
                     onClearAddress = {
                         savedAddress = null
-                        deviceMessage = "Saved address cleared."
+                        deviceMessage = "已清除本机保存的地址。"
                     },
                 )
+
                 AppTab.Jobs -> JobsScreen()
             }
             Spacer(Modifier.height(8.dp))
@@ -281,72 +253,33 @@ fun PrintApp() {
 @Composable
 private fun PrintScreen(
     selectedDocumentName: String?,
-    hasDocument: Boolean,
     documentUri: String?,
-    printerAddress: String?,
-    discoveredPrinter: PrinterServiceSelection?,
-    paperIndex: Int,
-    resolutionIndex: Int,
-    mediaIndex: Int,
-    copies: Int,
-    tonerSave: Boolean,
-    onPaperChange: (Int) -> Unit,
-    onResolutionChange: (Int) -> Unit,
-    onMediaChange: (Int) -> Unit,
-    onCopiesChange: (Int) -> Unit,
-    onTonerSaveChange: (Boolean) -> Unit,
+    printMessage: String?,
     onChooseDocument: () -> Unit,
+    onStartPrint: () -> Unit,
 ) {
-    SmallTitle(text = "Printer")
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = when {
-                    discoveredPrinter != null -> "Printer service selected"
-                    printerAddress != null -> "Address saved"
-                    else -> "No printer selected"
-                },
-                style = MiuixTheme.textStyles.title2,
-            )
-            Text(
-                text = discoveredPrinter?.let {
-                    it.hostAddress + ":" + it.port + " · " + it.serviceType
-                } ?: printerAddress
-                    ?: "Choose a printer service or enter its local address in Devices.",
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
-        }
-    }
-
-    SmallTitle(text = "Document")
+    SmallTitle(text = "文档")
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (selectedDocumentName == null) {
+                Text("选择 PDF 或图片", style = MiuixTheme.textStyles.title2)
                 Text(
-                    text = "Choose a PDF or image",
-                    style = MiuixTheme.textStyles.title2,
-                )
-                Text(
-                    text = "The file stays on your device. No account or cloud upload is used.",
+                    "从本机文件中选择文档，不需要登录账号。",
                     style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             } else {
                 Text(
-                    text = selectedDocumentName,
+                    selectedDocumentName,
                     style = MiuixTheme.textStyles.title2,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "Ready for print settings",
+                    "文件已选中",
                     style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
@@ -359,7 +292,7 @@ private fun PrintScreen(
                     imageVector = MiuixIcons.Symbol.Printer.toImageVector(),
                     contentDescription = null,
                 )
-                Text(if (selectedDocumentName == null) "Choose document" else "Change document")
+                Text(if (selectedDocumentName == null) "选择文档" else "更换文档")
             }
         }
     }
@@ -371,118 +304,38 @@ private fun PrintScreen(
         )
     }
 
-    SmallTitle(text = "Print settings")
+    SmallTitle(text = "打印方式")
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                SettingPicker(
-                    title = "Paper",
-                    value = paperIndex,
-                    labels = paperSizes,
-                    onValueChange = onPaperChange,
-                    modifier = Modifier.weight(1f),
-                )
-                SettingPicker(
-                    title = "Resolution",
-                    value = resolutionIndex,
-                    labels = resolutions,
-                    onValueChange = onResolutionChange,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                SettingPicker(
-                    title = "Media",
-                    value = mediaIndex,
-                    labels = mediaTypes,
-                    onValueChange = onMediaChange,
-                    modifier = Modifier.weight(1f),
-                )
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text("Copies", style = MiuixTheme.textStyles.body2)
-                    NumberPicker(
-                        value = copies,
-                        onValueChange = onCopiesChange,
-                        range = 1..999,
-                        visibleItemCount = 3,
-                        itemHeight = 36.dp,
-                        textStyle = MiuixTheme.textStyles.title3,
-                    )
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Toner save", style = MiuixTheme.textStyles.body1)
-                    Text(
-                        "Use less toner",
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                }
-                Switch(
-                    checked = tonerSave,
-                    onCheckedChange = onTonerSaveChange,
-                )
-            }
+            Text("Android 系统打印", style = MiuixTheme.textStyles.title2)
+            Text(
+                "PDF 会保留原始页面；图片会转换为 PDF。纸张、份数和打印机由系统打印界面管理。",
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+            Text(
+                "请在系统界面选择本地打印服务。应用不会自行上传文件；打印服务的数据处理方式由服务提供方决定。",
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
         }
     }
 
     Button(
-        onClick = {},
-        enabled = false,
+        onClick = onStartPrint,
+        enabled = documentUri != null && selectedDocumentName != null,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Text("Print")
+        Text("打开打印预览")
     }
-    Text(
-        text = when {
-            !hasDocument -> "Choose a document to continue."
-            selectedDocumentName == null -> "The selected file name could not be read."
-            printerAddress == null && discoveredPrinter == null -> "Choose a printer before continuing."
-            else -> "The print engine and transport are not enabled yet."
-        },
-        style = MiuixTheme.textStyles.footnote1,
-        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-    )
-}
-
-@Composable
-private fun SettingPicker(
-    title: String,
-    value: Int,
-    labels: List<String>,
-    onValueChange: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Text(title, style = MiuixTheme.textStyles.body2)
-        NumberPicker(
-            value = value,
-            onValueChange = onValueChange,
-            range = labels.indices,
-            label = { index -> labels[index] },
-            visibleItemCount = 3,
-            itemHeight = 36.dp,
-            textStyle = MiuixTheme.textStyles.title3,
+    if (printMessage != null) {
+        Text(
+            text = printMessage,
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
     }
 }
@@ -500,14 +353,14 @@ private fun DevicesScreen(
     onSaveAddress: () -> Unit,
     onClearAddress: () -> Unit,
 ) {
-    SmallTitle(text = "Network printer")
+    SmallTitle(text = "局域网发现")
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
-                text = discoveredPrinter?.name ?: "Choose a printer service",
+                text = discoveredPrinter?.name ?: "选择网络打印机",
                 style = MiuixTheme.textStyles.title2,
             )
             if (discoveredPrinter != null) {
@@ -517,17 +370,17 @@ private fun DevicesScreen(
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
                 Text(
-                    text = discoveredPrinter.serviceType,
+                    text = "服务类型：" + discoveredPrinter.serviceType,
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
                 TextButton(
-                    text = "Clear selected service",
+                    text = "清除所选服务",
                     onClick = onClearDiscoveredPrinter,
                 )
             } else {
                 Text(
-                    text = "The Android system picker will show services that advertise the generic printer service type.",
+                    "通过 Android 系统选择器查找广播通用打印服务的设备。",
                     style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
@@ -536,11 +389,11 @@ private fun DevicesScreen(
                 onClick = onDiscoverPrinter,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("Choose from network")
+                Text("选择局域网打印机")
             }
             if (discoveryMessage != null) {
                 Text(
-                    text = discoveryMessage,
+                    discoveryMessage,
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
@@ -548,15 +401,14 @@ private fun DevicesScreen(
         }
     }
 
-    SmallTitle(text = "Local printer")
+    SmallTitle(text = "联想 M7206W")
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("Lenovo M7206W", style = MiuixTheme.textStyles.title2)
             Text(
-                text = savedAddress ?: "No address saved",
+                text = savedAddress ?: "尚未保存打印机地址",
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
@@ -564,24 +416,24 @@ private fun DevicesScreen(
                 value = addressDraft,
                 onValueChange = onAddressChange,
                 modifier = Modifier.fillMaxWidth(),
-                label = "Printer IP address",
+                label = "打印机 IP 地址",
                 singleLine = true,
             )
             Button(
                 onClick = onSaveAddress,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("Save address")
+                Text("保存地址")
             }
             if (savedAddress != null) {
                 TextButton(
-                    text = "Clear saved address",
+                    text = "清除保存的地址",
                     onClick = onClearAddress,
                 )
             }
             if (message != null) {
                 Text(
-                    text = message,
+                    message,
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
@@ -589,15 +441,15 @@ private fun DevicesScreen(
         }
     }
 
-    SmallTitle(text = "Connection")
+    SmallTitle(text = "直连状态")
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text("Transport", style = MiuixTheme.textStyles.title2)
+            Text("专用打印通道尚未启用", style = MiuixTheme.textStyles.title2)
             Text(
-                text = "A selected service or saved address has not been tested. The print transport is still disabled; no job is sent.",
+                "目前已完成服务发现和地址保存。M7206W 的网络传输协议仍在验证，应用不会把实验性数据发送给打印机。当前可通过 Android 系统打印服务打印。",
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
@@ -607,18 +459,119 @@ private fun DevicesScreen(
 
 @Composable
 private fun JobsScreen() {
-    SmallTitle(text = "Recent jobs")
+    val context = LocalContext.current
+    val manager = remember(context) {
+        runCatching { context.getSystemService(PrintManager::class.java) }.getOrNull()
+    }
+    var jobs by remember(manager) { mutableStateOf(emptyList<PrintJob>()) }
+    var refreshMessage by remember { mutableStateOf<String?>(null) }
+
+    fun refreshJobs() {
+        jobs = runCatching { manager?.printJobs.orEmpty() }
+            .getOrDefault(emptyList())
+        refreshMessage = if (manager == null) {
+            "当前设备没有可用的系统打印服务。"
+        } else {
+            null
+        }
+    }
+
+    LaunchedEffect(manager) {
+        refreshJobs()
+    }
+
+    SmallTitle(text = "最近任务")
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("No print jobs", style = MiuixTheme.textStyles.title2)
+            Text("系统打印任务", style = MiuixTheme.textStyles.title2)
             Text(
-                text = "Jobs will appear here after the local print pipeline is connected.",
+                "这里只显示由本应用创建的 Android 打印任务。任务状态由系统打印服务更新。",
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
+            Button(
+                onClick = ::refreshJobs,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("刷新任务")
+            }
+            if (refreshMessage != null) {
+                Text(
+                    refreshMessage,
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+        }
+    }
+
+    if (jobs.isEmpty()) {
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                "暂无打印任务",
+                modifier = Modifier.padding(18.dp),
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+    } else {
+        jobs.asReversed().forEach { job ->
+            PrintJobCard(job = job, onChanged = ::refreshJobs)
+        }
+    }
+}
+
+@Composable
+private fun PrintJobCard(
+    job: PrintJob,
+    onChanged: () -> Unit,
+) {
+    val label = job.info.label?.toString()?.ifBlank { "未命名任务" } ?: "未命名任务"
+    val status = when {
+        job.isBlocked -> "等待处理"
+        job.isQueued -> "排队中"
+        job.isStarted -> "正在打印"
+        job.isCompleted -> "已完成"
+        job.isFailed -> "失败"
+        job.isCancelled -> "已取消"
+        else -> "准备中"
+    }
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                label,
+                style = MiuixTheme.textStyles.title2,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                status,
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+            when {
+                job.isFailed -> TextButton(
+                    text = "重新提交",
+                    onClick = {
+                        runCatching { job.restart() }
+                        onChanged()
+                    },
+                )
+                job.isQueued || job.isStarted || job.isBlocked -> TextButton(
+                    text = "取消任务",
+                    onClick = {
+                        runCatching { job.cancel() }
+                        onChanged()
+                    },
+                )
+            }
         }
     }
 }
@@ -633,5 +586,5 @@ private fun queryDisplayName(context: Context, uri: Uri): String {
     )?.use { cursor ->
         if (cursor.moveToFirst()) cursor.getString(0) else null
     }
-    return name ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Selected document"
+    return name ?: uri.lastPathSegment?.substringAfterLast('/') ?: "所选文档"
 }
