@@ -34,7 +34,9 @@ internal fun rememberSystemPrinterPicker(
 ): () -> Unit {
     val context = LocalContext.current
     val manager = remember(context) {
-        context.getSystemService(NsdManager::class.java)
+        runCatching {
+            context.getSystemService(NsdManager::class.java)
+        }.getOrNull()
     }
     val latestOnSelected by rememberUpdatedState(onSelected)
     val latestOnStatus by rememberUpdatedState(onStatus)
@@ -57,7 +59,9 @@ internal fun rememberSystemPrinterPicker(
     return remember(manager, callbackExecutor) {
         {
             if (manager == null) {
-                latestOnStatus("Printer discovery is unavailable on this device.")
+                latestOnStatus(
+                    "Printer discovery is unavailable. Check the app's network permission or enter the address manually.",
+                )
             } else if (!supportsSystemPrinterPicker()) {
                 latestOnStatus(
                     "The system printer picker is unavailable. Enter the printer address manually.",
