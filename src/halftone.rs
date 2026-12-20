@@ -7,6 +7,8 @@ pub enum ThresholdRule {
     DarkerThanThreshold,
     /// Set a black output bit when (255 - gray) is >= the matrix value.
     InvertedGrayAtLeastThreshold,
+    /// Android LenovoPrint rule: gray == 0, or (255 - gray) > threshold.
+    M7206wAndroid,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -129,6 +131,7 @@ pub fn halftone_gray8(
             let black = match config.rule {
                 ThresholdRule::DarkerThanThreshold => gray <= threshold,
                 ThresholdRule::InvertedGrayAtLeastThreshold => 255 - gray >= threshold,
+                ThresholdRule::M7206wAndroid => gray == 0 || 255 - gray > threshold,
             };
             if black {
                 output[output_row + (x / 8)] |= 0x80 >> (x % 8);
@@ -210,6 +213,20 @@ mod tests {
         .unwrap();
 
         assert_eq!(page.data(), &[0b1000_0000]);
+    }
+
+    #[test]
+    fn m7206w_android_rule_uses_strict_threshold_and_zero_special_case() {
+        let pixels = [0, 254, 253, 255];
+        let thresholds = [255, 1, 1, 0];
+        let page = halftone_gray8(
+            image(&pixels, 4, 1, 4),
+            tile(&thresholds, 4, 1),
+            config(1, ThresholdRule::M7206wAndroid),
+        )
+        .unwrap();
+
+        assert_eq!(page.data(), &[0b1010_0000]);
     }
 
     #[test]
