@@ -537,7 +537,11 @@ impl std::error::Error for SettingsError {}
 impl PrintSettings {
     /// The config parser stores ON as index zero and OFF as index one.
     pub const fn toner_save_driver_value(self) -> u8 {
-        if self.toner_save { 0 } else { 1 }
+        if self.toner_save {
+            0
+        } else {
+            1
+        }
     }
 
     /// One-based resolution selector passed through the vendor config table.
