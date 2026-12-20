@@ -10,6 +10,7 @@ The project is being built from the vendor Linux, Windows, macOS and Android dri
 - Checked 1-bit raster layout helpers, canonical padding, blank-row checks and visible-pixel inversion.
 - 8-bit grayscale halftoning with explicit threshold tiles, including the strict comparison rule recovered from LenovoPrint Android; OEM matrix selection is separate.
 - An experimental M9 row-delta encoder/decoder with internal round-trip tests; vendor byte comparison is pending.
+- M7206W settings model: paper dimensions, five Linux resolution modes, media, paper source, copies, sleep, toner-save and host-side manual duplex.
 - An experimental Linux page writer combines M9 rows, FF/00 row markers, complement-reference resets and rawtobr3 data-block framing.
 - Page assembly follows the target ELF disassembly but still needs byte-for-byte comparison with the original filter. Network discovery and transport are not implemented.
 
@@ -21,6 +22,10 @@ cargo clippy --all-targets -- -D warnings
 cargo fmt --all -- --check
 cargo build --release --bin m9-probe --bin m7206w-page-probe
 ```
+
+## Settings model
+
+Default settings and paper raster geometry are documented in [M7206W settings](docs/M7206W_SETTINGS.md). Raster dimensions follow the Linux `paperinf` and `psconvert2` conversion. The UI must not treat the shared driver's tray list as proof that every tray is fitted.
 
 ## Page probe
 
