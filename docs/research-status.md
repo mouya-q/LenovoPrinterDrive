@@ -16,7 +16,7 @@ PDF / PostScript
     -> printer data stream
 ```
 
-The PPD describes a monochrome device and includes common paper sizes and raster resolutions. The Linux configuration contains media and resolution options. Windows driver configuration indicates manual duplex handling; automatic duplex hardware has not been established. macOS installer metadata includes Bonjour service identifiers, but those identifiers alone do not prove that every corresponding print protocol is implemented by the printer.
+The PPD describes a monochrome device and includes common paper sizes and raster resolutions. The Linux configuration contains media and resolution options. The Windows model DSI points to a shared settings file with ManualDuplex=1 and UnitDuplex=0, so the supported workflow is manual duplex rather than an automatic duplex unit. The Windows network-only profile enables WLLAN, disables LAN and omits scanner/TWAIN components. Windows Web Based Management resources expose mDNS, IPP and LPD configuration pages. macOS installer metadata also includes Bonjour service identifiers. Verify actual service records and ports on the printer before choosing a transport.
 
 ## Implementation status
 
