@@ -6,8 +6,7 @@ use std::io;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-const USAGE: &str =
-    "usage: m9-probe <reference-row.bin> <current-row.bin> <encoded-row.bin>";
+const USAGE: &str = "usage: m9-probe <reference-row.bin> <current-row.bin> <encoded-row.bin>";
 
 fn usage_error() -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, USAGE)
