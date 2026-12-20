@@ -118,7 +118,7 @@ mod tests {
     fn default_ui_indices_build_an_experimental_job() {
         let output = build_experimental_job(0, 1, 0, 1, 0, 1, vec![0x80]).unwrap();
         assert!(output.starts_with(b"\x1b%-12345X"));
-        assert!(output.ends_with(b"\x1b%-12345X"));
+        assert!(output.ends_with(b"\x1b%-12345X@PJL\n"));
     }
 
     #[test]
