@@ -19,8 +19,18 @@ The project is being built from the vendor Linux, Windows, macOS and Android dri
 cargo test --all-targets
 cargo clippy --all-targets -- -D warnings
 cargo fmt --all -- --check
-cargo build --release --bin m9-probe
+cargo build --release --bin m9-probe --bin m7206w-page-probe
 ```
+
+## Page probe
+
+The input file is a sequence of fixed-width 1-bit raster rows. The row width includes any alignment bytes. Example:
+
+```sh
+cargo run --release --bin m7206w-page-probe -- 624 page-600dpi.bin page-stream.bin
+```
+
+The default marker mode is `standard`; `zero-before-odd` and `zero-after` expose two mode-specific row marker patterns recovered from the Linux filter. The generated stream contains raster mode entry, framed row records and the page trailer. It does not contain the job's paper, media or resolution setup commands.
 
 ## CI artifacts
 
