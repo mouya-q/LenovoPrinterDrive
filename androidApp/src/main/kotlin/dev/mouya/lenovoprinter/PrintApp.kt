@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -38,7 +39,6 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
@@ -119,6 +119,7 @@ fun PrintApp() {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(contentPadding)
+                .consumeWindowInsets(contentPadding)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 22.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -126,6 +127,7 @@ fun PrintApp() {
             when (tab) {
                 AppTab.Print -> PrintScreen(
                     selectedDocumentName = selectedDocumentName,
+                    hasDocument = selectedDocumentUri != null,
                     printerAddress = savedAddress,
                     onChooseDocument = {
                         documentPicker.launch(arrayOf("application/pdf", "image/*"))
@@ -163,6 +165,7 @@ fun PrintApp() {
 @Composable
 private fun PrintScreen(
     selectedDocumentName: String?,
+    hasDocument: Boolean,
     printerAddress: String?,
     onChooseDocument: () -> Unit,
 ) {
@@ -241,7 +244,7 @@ private fun PrintScreen(
 
     Button(
         onClick = {},
-        enabled = false,
+        enabled = hasDocument && printerAddress != null && false,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Text("Print")
