@@ -2,10 +2,9 @@ use jni::objects::{JByteArray, JClass};
 use jni::sys::{jboolean, jbyte, jbyteArray, jint};
 use jni::JNIEnv;
 use lenovo_printer_drive::{
-    assemble_page_job, DriverFlags, DuplexMode, MediaType, PaperSize, PaperSource,
-    PrintResolution, PrintSettings, RowMarkerMode, SleepTimeout,
+    assemble_page_job, DriverFlags, DuplexMode, MediaType, PaperSize, PaperSource, PrintResolution,
+    PrintSettings, RowMarkerMode, SleepTimeout,
 };
-use std::convert::TryFrom;
 
 fn build_experimental_job(
     paper_index: jint,
@@ -16,16 +15,14 @@ fn build_experimental_job(
     row_bytes: jint,
     rows: Vec<u8>,
 ) -> Result<Vec<u8>, String> {
-    let paper_index = usize::try_from(paper_index)
-        .map_err(|_| "paper index is invalid".to_owned())?;
-    let resolution_index = usize::try_from(resolution_index)
-        .map_err(|_| "resolution index is invalid".to_owned())?;
-    let media_index = usize::try_from(media_index)
-        .map_err(|_| "media index is invalid".to_owned())?;
-    let copies = u16::try_from(copies)
-        .map_err(|_| "copy count is invalid".to_owned())?;
-    let row_bytes = usize::try_from(row_bytes)
-        .map_err(|_| "row width is invalid".to_owned())?;
+    let paper_index =
+        usize::try_from(paper_index).map_err(|_| "paper index is invalid".to_owned())?;
+    let resolution_index =
+        usize::try_from(resolution_index).map_err(|_| "resolution index is invalid".to_owned())?;
+    let media_index =
+        usize::try_from(media_index).map_err(|_| "media index is invalid".to_owned())?;
+    let copies = u16::try_from(copies).map_err(|_| "copy count is invalid".to_owned())?;
+    let row_bytes = usize::try_from(row_bytes).map_err(|_| "row width is invalid".to_owned())?;
 
     let paper = *PaperSize::ALL
         .get(paper_index)
