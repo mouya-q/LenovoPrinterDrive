@@ -299,7 +299,7 @@ pub fn append_job_footer(output: &mut Vec<u8>, flags: DriverFlags) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::settings::{DuplexMode, MediaType, PaperSize, PaperSource, PrintResolution, SleepTimeout};
+    use crate::settings::{DuplexMode, MediaType, PaperSource, PrintResolution, SleepTimeout};
 
     #[test]
     fn default_preamble_matches_m7206w_linux_options() {
