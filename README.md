@@ -13,7 +13,7 @@ The project is being built from the vendor Linux, Windows, macOS and Android dri
 - M7206W settings model: paper dimensions, five Linux resolution modes, media, paper source, copies, sleep, toner-save and host-side manual duplex.
 - An experimental Linux page writer combines M9 rows, FF/00 row markers, complement-reference resets and rawtobr3 data-block framing.
 - An experimental PJL/PCL job builder adds driver flags, media, source, resolution, paper-size commands, copies, manual duplex and job footer.
-- Page assembly follows the target ELF disassembly but still needs byte-for-byte comparison with the original filter. Network discovery and transport are not implemented.
+- Page assembly follows the target ELF disassembly but still needs byte-for-byte comparison with the original filter. Android network service discovery is implemented; direct M7206W network printing remains disabled.
 
 ## Android app
 
