@@ -177,7 +177,10 @@ impl PrintResolution {
         }
     }
 
-    pub const fn nominal_dpi(self) -> u16 {
+    /// Ghostscript rasterization resolution selected by psconvert2.
+    /// HQ1200 modes use 1200-dpi input rasterization, but their final
+    /// printer-side treatment differs from the plain 1200 mode.
+    pub const fn rasterization_dpi(self) -> u16 {
         match self {
             Self::Dpi300 => 300,
             Self::Dpi600 => 600,
@@ -197,6 +200,15 @@ impl PrintResolution {
         }
     }
 
+    pub const fn ppd_label(self) -> &'static str {
+        match self {
+            Self::Dpi300 => "300dpi",
+            Self::Dpi600 => "600dpi",
+            Self::Dpi1200 => "1200dpi",
+            Self::Hq1200A | Self::Hq1200B => "2400x600dpi/HQ1200",
+        }
+    }
+
     pub const fn linux_resolution_index(self) -> u8 {
         match self {
             Self::Dpi300 => 1,
@@ -209,6 +221,8 @@ impl PrintResolution {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+/// Values exposed by the shared M7206W driver profile. Their presence in the
+/// driver option table does not prove that every tray is physically fitted.
 pub enum PaperSource {
     Manual,
     Tray1,
@@ -430,6 +444,8 @@ mod tests {
             (9922, 14032)
         );
         assert_eq!(PrintResolution::Hq1200A.linux_resolution_index(), 4);
+        assert_eq!(PrintResolution::Hq1200A.rasterization_dpi(), 1200);
+        assert_eq!(PrintResolution::Hq1200A.ppd_label(), "2400x600dpi/HQ1200");
         assert_eq!(PrintResolution::Hq1200B.linux_resolution_index(), 5);
     }
 
