@@ -78,7 +78,7 @@ jobs:
           set -euo pipefail
           LIB="androidApp/src/main/jniLibs/arm64-v8a/liblenovo_printer_android.so"
           test -s "$LIB"
-          readelf --dyn-syms --wide "$LIB" | grep -F "Java_dev_mouya_lenovoprinter_NativePrinter_nativeBuildExperimentalJob"
+          readelf --dyn-syms --wide "$LIB" | grep -E "Java_dev_mouya_lenovoprinter_NativePrinter_native(BuildExperimentalJob|HalftoneGray8)"
 
       - name: Assemble debug APK
         run: ./gradlew --no-daemon :androidApp:assembleDebug
