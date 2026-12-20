@@ -83,6 +83,19 @@ jobs:
       - name: Assemble debug APK
         run: ./gradlew --no-daemon :androidApp:assembleDebug
 
+      - name: Verify Kotlin JNI declarations
+        shell: bash
+        run: |
+          set -euo pipefail
+          CLASS_FILE="$(find androidApp/build -path '*/dev/mouya/lenovoprinter/NativePrinter.class' -print -quit)"
+          test -n "$CLASS_FILE"
+          CLASS_ROOT="${CLASS_FILE%/dev/mouya/lenovoprinter/NativePrinter.class}"
+          javap -classpath "$CLASS_ROOT" -p -s dev.mouya.lenovoprinter.NativePrinter | tee /tmp/native-printer-javap.txt
+          grep -F "static final native byte[] nativeBuildExperimentalJob" /tmp/native-printer-javap.txt
+          grep -F "descriptor: (IIIIZI[B)[B" /tmp/native-printer-javap.txt
+          grep -F "static final native byte[] nativeHalftoneGray8" /tmp/native-printer-javap.txt
+          grep -F "descriptor: (III[BII[BI)[B" /tmp/native-printer-javap.txt
+
       - name: Verify APK contains arm64 JNI library
         shell: bash
         run: |
