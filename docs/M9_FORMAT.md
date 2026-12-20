@@ -13,7 +13,7 @@ An encoded row begins with a one-byte segment count. Each segment then describes
 - Bytes skipped by a segment are inherited from the reference row.
 - A row with no changes is represented by a zero segment count.
 
-The reference row is managed by the page encoder, not by the row codec. Blank-row markers, periodic reference resets, resolution-specific row adjustments and output framing are outside this module.
+The reference row is managed by the page encoder, not by the row codec. The Linux rawtobr3 caller also handles blank-row markers, resolution-specific row adjustments and an optional converted-overflow prefix. These page-level paths are not implemented in this module.
 
 ## Control fields
 
