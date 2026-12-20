@@ -110,7 +110,6 @@ pub extern "system" fn Java_dev_mouya_lenovoprinter_NativePrinter_nativeBuildExp
     output_array.into_raw()
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
