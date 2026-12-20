@@ -23,7 +23,7 @@ The `:androidApp` module uses Compose Miuix. It provides local PDF/image selecti
 
 The `android-native` crate exposes the Rust experimental page-job builder through JNI. Its host tests check UI option indices and invalid input handling. Android CI cross-compiles the arm64-v8a library, checks the JNI export, packages it into the debug APK, and verifies the APK entry.
 
-The bridge currently accepts fixed-width 1-bit rows and returns an experimental PJL/PCL/raster stream. It is not yet connected to the Print button and does not open a printer connection.
+The bridge can convert 8-bit gray pages to 1-bit rows using a caller-provided threshold tile, then assemble an experimental PJL/PCL/raster stream. The OEM Android threshold matrix is not bundled or byte-verified; neither native method is connected to the Print button, and neither opens a printer connection. See [Android raster conversion](docs/ANDROID_RASTER.md).
 
 To build locally with the Android NDK installed:
 
