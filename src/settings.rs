@@ -135,6 +135,31 @@ impl PaperSize {
         }
     }
 
+    /// One-based paper index returned by brprintconflsr3::getParamPaperType.
+    pub const fn driver_selector(self) -> u8 {
+        match self {
+            Self::A4 => 1,
+            Self::Letter => 2,
+            Self::Legal => 3,
+            Self::Executive => 4,
+            Self::A5 => 5,
+            Self::A6 => 6,
+            Self::B5 => 7,
+            Self::B6 => 8,
+            Self::C5 => 9,
+            Self::Dl => 10,
+            Self::Com10 => 11,
+            Self::Monarch => 12,
+            Self::JisB5 => 13,
+            Self::Postcard => 14,
+            Self::Dhao => 15,
+            Self::You4 => 16,
+            Self::Photo4x6 => 17,
+            Self::Folio => 18,
+            Self::Custom(index) => 20 + index,
+        }
+    }
+
     pub const fn is_custom(self) -> bool {
         matches!(self, Self::Custom(_))
     }
@@ -410,6 +435,30 @@ pub enum DuplexMode {
     ManualShortEdge,
 }
 
+impl DuplexMode {
+    /// Duplex flag stored in the rawtobr3 settings structure.
+    pub const fn driver_enabled(self) -> bool {
+        !matches!(self, Self::Off)
+    }
+
+    /// Duplex type index accepted by setSParam.
+    pub const fn driver_type_index(self) -> u8 {
+        match self {
+            Self::ManualLongEdge | Self::Off => 1,
+            Self::ManualShortEdge => 2,
+        }
+    }
+
+    /// PCL duplex command emitted by BeginSendData when duplex is enabled.
+    pub const fn pcl_command(self) -> Option<&'static [u8]> {
+        match self {
+            Self::Off => None,
+            Self::ManualLongEdge => Some(b"\\x1b&l1S"),
+            Self::ManualShortEdge => Some(b"\\x1b&l2S"),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SleepTimeout {
     PrinterDefault,
@@ -421,6 +470,14 @@ impl SleepTimeout {
         match self {
             Self::PrinterDefault => true,
             Self::Minutes(minutes) => minutes >= 1 && minutes <= 99,
+        }
+    }
+
+    /// Value copied into the rawtobr3 settings structure.
+    pub const fn driver_value(self) -> u16 {
+        match self {
+            Self::PrinterDefault => 0,
+            Self::Minutes(minutes) => minutes as u16,
         }
     }
 }
@@ -478,6 +535,32 @@ impl fmt::Display for SettingsError {
 impl std::error::Error for SettingsError {}
 
 impl PrintSettings {
+    /// The config parser stores ON as index zero and OFF as index one.
+    pub const fn toner_save_driver_value(self) -> u8 {
+        if self.toner_save { 0 } else { 1 }
+    }
+
+    /// One-based resolution selector passed through the vendor config table.
+    pub const fn resolution_driver_value(self) -> u8 {
+        self.resolution.begin_send_mode()
+    }
+
+    pub const fn source_driver_value(self) -> u8 {
+        self.source.driver_selector()
+    }
+
+    pub const fn media_driver_value(self) -> u8 {
+        self.media.driver_selector()
+    }
+
+    pub const fn paper_driver_value(self) -> u8 {
+        self.paper.driver_selector()
+    }
+
+    pub const fn raster_dimensions(self) -> (u32, u32) {
+        self.resolution.raster_dimensions(self.paper)
+    }
+
     pub fn validate(self) -> Result<Self, SettingsError> {
         if !(1..=999).contains(&self.copies) {
             return Err(SettingsError::InvalidCopies(self.copies));
@@ -696,6 +779,45 @@ mod tests {
         assert_eq!(MediaType::BondPaper.pjl_value(), "THICK2");
         assert_eq!(MediaType::EnvelopeThin.pjl_value(), "REGULAR");
         assert_eq!(MediaType::Recycled.pjl_value(), "RECYCLED");
+    }
+
+    #[test]
+    fn paper_indices_match_the_linux_conversion_table() {
+        assert_eq!(PaperSize::A4.driver_selector(), 1);
+        assert_eq!(PaperSize::Executive.driver_selector(), 4);
+        assert_eq!(PaperSize::B6.driver_selector(), 8);
+        assert_eq!(PaperSize::JisB5.driver_selector(), 13);
+        assert_eq!(PaperSize::Photo4x6.driver_selector(), 17);
+        assert_eq!(PaperSize::Folio.driver_selector(), 18);
+        assert_eq!(PaperSize::Custom(0).driver_selector(), 20);
+        assert_eq!(PaperSize::Custom(9).driver_selector(), 29);
+    }
+
+    #[test]
+    fn toner_sleep_and_duplex_values_match_rawtobr3() {
+        let settings = PrintSettings::default();
+        assert_eq!(settings.toner_save_driver_value(), 1);
+        assert_eq!(
+            PrintSettings {
+                toner_save: true,
+                ..settings
+            }
+            .toner_save_driver_value(),
+            0
+        );
+        assert_eq!(SleepTimeout::PrinterDefault.driver_value(), 0);
+        assert_eq!(SleepTimeout::Minutes(5).driver_value(), 5);
+        assert_eq!(DuplexMode::ManualLongEdge.driver_enabled(), true);
+        assert_eq!(DuplexMode::ManualLongEdge.driver_type_index(), 1);
+        assert_eq!(DuplexMode::ManualShortEdge.driver_type_index(), 2);
+        assert_eq!(
+            DuplexMode::ManualLongEdge.pcl_command(),
+            Some(&b"\\x1b&l1S"[..])
+        );
+        assert_eq!(
+            DuplexMode::ManualShortEdge.pcl_command(),
+            Some(&b"\\x1b&l2S"[..])
+        );
     }
 
     #[test]
