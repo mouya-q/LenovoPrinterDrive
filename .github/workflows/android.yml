@@ -20,6 +20,8 @@ on:
       - "settings.gradle.kts"
       - "gradle/**"
       - "gradle.properties"
+      - "gradlew"
+      - "gradlew.bat"
       - ".github/workflows/android.yml"
   workflow_dispatch:
 
@@ -46,15 +48,36 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          SDK_MANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort | tail -n 1)"
-          if [ -z "$SDK_MANAGER" ]; then
-            SDK_MANAGER="$(command -v sdkmanager)"
+
+          SDK_ROOT=""
+          for candidate in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" /usr/local/lib/android/sdk /opt/android-sdk "$HOME/Android/Sdk"; do
+            if [ -n "$candidate" ] && [ -d "$candidate" ]; then
+              SDK_ROOT="$candidate"
+              break
+            fi
+          done
+          if [ -z "$SDK_ROOT" ]; then
+            echo "Android SDK directory was not found on the runner."
+            env | grep -E 'ANDROID|SDK' || true
+            exit 1
           fi
+
+          echo "Android SDK root: $SDK_ROOT"
+          SDK_MANAGER="$(find "$SDK_ROOT" -type f -name sdkmanager -print 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [ -z "$SDK_MANAGER" ]; then
+            SDK_MANAGER="$(command -v sdkmanager || true)"
+          fi
+          if [ -z "$SDK_MANAGER" ]; then
+            echo "sdkmanager was not found under $SDK_ROOT or on PATH."
+            find "$SDK_ROOT" -maxdepth 4 -type d -print | head -n 80 || true
+            exit 1
+          fi
+
+          echo "sdkmanager: $SDK_MANAGER"
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          yes | "$SDK_MANAGER" --licenses >/dev/null || true
-          "$SDK_MANAGER" "platforms;android-37" "build-tools;37.0.0"
+          yes | "$SDK_MANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
+          "$SDK_MANAGER" --sdk_root="$SDK_ROOT" "platforms;android-37" "build-tools;37.0.0"
 
       - name: Assemble debug APK
         run: ./gradlew --no-daemon :androidApp:assembleDebug
