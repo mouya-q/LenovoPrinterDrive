@@ -58,7 +58,7 @@ impl PaperSize {
         Self::Custom(9),
     ];
 
-    pub const fn driver_name(self) -> &'static str {
+    pub fn driver_name(self) -> String {
         match self {
             Self::A4 => "A4",
             Self::Letter => "Letter",
@@ -78,8 +78,9 @@ impl PaperSize {
             Self::Photo4x6 => "PC4x6",
             Self::Dhao => "DHagaki",
             Self::You4 => "EnvYou4",
-            Self::Custom(_) => "CUSTOM",
+            Self::Custom(index) => return format!("CUSTOM{index}"),
         }
+        .to_owned()
     }
 
     pub const fn display_name(self) -> &'static str {
@@ -448,7 +449,7 @@ mod tests {
     fn custom_sizes_are_placeholders_not_user_defined_dimensions() {
         assert!(PaperSize::Custom(3).is_custom());
         assert_eq!(PaperSize::Custom(3).dimensions_at_600_dpi(), (4961, 7016));
-        assert_eq!(PaperSize::Custom(10).driver_name(), "CUSTOM");
+        assert_eq!(PaperSize::Custom(3).driver_name(), "CUSTOM3");
         assert_eq!(
             PrintSettings {
                 paper: PaperSize::Custom(10),
