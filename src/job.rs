@@ -359,7 +359,8 @@ mod tests {
         )
         .unwrap();
         assert!(dpi300
-            .windows(26).any(|part| part == b"@PJL SET RESOLUTION = 300\n"));
+            .windows(26)
+            .any(|part| part == b"@PJL SET RESOLUTION = 300\n"));
 
         let dpi1200 = build_job_preamble(
             PrintSettings {
@@ -370,7 +371,8 @@ mod tests {
         )
         .unwrap();
         assert!(dpi1200
-            .windows(56).any(|part| part == b"@PJL SET RESOLUTION = 1200\n@PJL SET PAPERFEEDSPEED=HALF\n"));
+            .windows(56)
+            .any(|part| part == b"@PJL SET RESOLUTION = 1200\n@PJL SET PAPERFEEDSPEED=HALF\n"));
 
         let hq1200a = build_job_preamble(
             PrintSettings {
@@ -381,7 +383,8 @@ mod tests {
         )
         .unwrap();
         assert!(hq1200a
-            .windows(52).any(|part| part == b"@PJL SET RESOLUTION = 600\n@PJL SET RAS1200MODE = TRUE\n"));
+            .windows(54)
+            .any(|part| part == b"@PJL SET RESOLUTION = 600\n@PJL SET RAS1200MODE = TRUE\n"));
     }
 
     #[test]
@@ -465,7 +468,7 @@ mod tests {
             ),
             Err(JobError::InvalidRasterStride {
                 stride: 0,
-                length: 1
+                length: 1,
             })
         );
         assert_eq!(
@@ -478,7 +481,7 @@ mod tests {
             ),
             Err(JobError::InvalidRasterStride {
                 stride: 2,
-                length: 1
+                length: 1,
             })
         );
         assert_eq!(
