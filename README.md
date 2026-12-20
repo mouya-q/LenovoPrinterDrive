@@ -8,7 +8,7 @@ The project is being built from the vendor Linux, Windows, macOS and Android dri
 
 - Rust library scaffold and CI build.
 - Checked 1-bit raster layout helpers, canonical padding, blank-row checks and visible-pixel inversion.
-- Generic 8-bit grayscale ordered dithering with explicit threshold tiles.
+- 8-bit grayscale halftoning with explicit threshold tiles, including the strict comparison rule recovered from LenovoPrint Android; OEM matrix selection is separate.
 - An experimental M9 row-delta encoder/decoder with internal round-trip tests; vendor byte comparison is pending.
 - Linux rawtobr3 data-block framing, 16 KiB buffering and page mode commands are implemented from the target ELF disassembly.
 - The framing layer is not yet integrated with the M9 page encoder. Network discovery and transport are not implemented.
