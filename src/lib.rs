@@ -10,7 +10,8 @@ pub mod settings;
 
 pub use framing::{encode_data_block, page_trailer, FramingError, RawTobr3Framer};
 pub use halftone::{
-    halftone_gray8, GrayImage, HalftoneConfig, HalftoneError, ThresholdRule, ThresholdTile,
+    halftone_gray8, halftone_gray8_linux, GrayImage, HalftoneConfig, HalftoneError,
+    LinuxHalftoneProfile, LinuxThresholdTable, ThresholdRule, ThresholdTile,
 };
 pub use page::{M7206wPageWriter, PageError, PageMarker, RowMarkerMode};
 pub use raster::{RasterError, RasterLayout, RasterPage};
