@@ -633,7 +633,6 @@ mod tests {
         );
     }
 
-
     #[test]
     fn only_m7206w_selectable_sources_are_exposed() {
         assert_eq!(
