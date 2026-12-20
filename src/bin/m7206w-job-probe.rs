@@ -59,13 +59,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     }
 
     let settings = PrintSettings::default();
-    let output = assemble_page_job(
-        settings,
-        DriverFlags::default(),
-        row_bytes,
-        &input,
-        mode,
-    )?;
+    let output = assemble_page_job(settings, DriverFlags::default(), row_bytes, &input, mode)?;
     fs::write(&output_path, &output)?;
 
     println!("model: Lenovo M7206W");
