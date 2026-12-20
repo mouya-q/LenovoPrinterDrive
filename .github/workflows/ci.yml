@@ -30,3 +30,14 @@ jobs:
       - name: Clippy
         if: runner.os == 'Linux'
         run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Build release probe
+        run: cargo build --release --locked --bin m9-probe
+      - name: Upload probe binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: m9-probe-${{ runner.os }}-${{ runner.arch }}
+          path: |
+            target/release/m9-probe
+            target/release/m9-probe.exe
+          if-no-files-found: error
+          retention-days: 14
