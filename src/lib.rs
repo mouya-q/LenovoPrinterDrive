@@ -3,6 +3,7 @@
 pub mod command;
 pub mod framing;
 pub mod halftone;
+pub mod job;
 /// Experimental row codec. It is not validated for direct printer output.
 pub mod m9;
 pub mod page;
@@ -10,6 +11,9 @@ pub mod raster;
 pub mod settings;
 
 pub use command::{append_command, command_payload, CommandError};
+pub use job::{
+    append_job_footer, assemble_page_job, build_job_preamble, DriverFlags, JobError,
+};
 pub use framing::{encode_data_block, page_trailer, FramingError, RawTobr3Framer};
 pub use halftone::{
     halftone_gray8, halftone_gray8_linux, GrayImage, HalftoneConfig, HalftoneError,
