@@ -453,8 +453,8 @@ impl DuplexMode {
     pub const fn pcl_command(self) -> Option<&'static [u8]> {
         match self {
             Self::Off => None,
-            Self::ManualLongEdge => Some(b"\\x1b&l1S"),
-            Self::ManualShortEdge => Some(b"\\x1b&l2S"),
+            Self::ManualLongEdge => Some(b"\x1b&l1S"),
+            Self::ManualShortEdge => Some(b"\x1b&l2S"),
         }
     }
 }
@@ -812,11 +812,11 @@ mod tests {
         assert_eq!(DuplexMode::ManualShortEdge.driver_type_index(), 2);
         assert_eq!(
             DuplexMode::ManualLongEdge.pcl_command(),
-            Some(&b"\\x1b&l1S"[..])
+            Some(&b"\x1b&l1S"[..])
         );
         assert_eq!(
             DuplexMode::ManualShortEdge.pcl_command(),
-            Some(&b"\\x1b&l2S"[..])
+            Some(&b"\x1b&l2S"[..])
         );
     }
 
