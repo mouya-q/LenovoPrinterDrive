@@ -111,11 +111,7 @@ impl From<SettingsError> for JobError {
     }
 }
 
-fn append_resolution_pjl(
-    output: &mut Vec<u8>,
-    resolution: PrintResolution,
-    flags: DriverFlags,
-) {
+fn append_resolution_pjl(output: &mut Vec<u8>, resolution: PrintResolution, flags: DriverFlags) {
     match resolution {
         PrintResolution::Dpi300 => {
             if flags.second_flag_is_even() {
@@ -255,7 +251,6 @@ fn append_pcl_resolution(output: &mut Vec<u8>, resolution: PrintResolution) {
     }
 }
 
-
 /// Builds one complete experimental M7206W page job from fixed-width 1-bit rows.
 ///
 /// This combines PJL/PCL setup, rawtobr3 raster mode and data blocks, and the
@@ -308,17 +303,22 @@ mod tests {
 
     #[test]
     fn default_preamble_matches_m7206w_linux_options() {
-        let output = build_job_preamble(
-            PrintSettings::default(),
-            DriverFlags::m7206w_default(),
-        )
-        .unwrap();
+        let output =
+            build_job_preamble(PrintSettings::default(), DriverFlags::m7206w_default()).unwrap();
 
         assert!(output.starts_with(UEL_PJL));
-        assert!(output.windows(26).any(|part| part == b"@PJL SET RESOLUTION = 600\n"));
-        assert!(output.windows(25).any(|part| part == b"@PJL SET ECONOMODE = OFF\n"));
-        assert!(output.windows(28).any(|part| part == b"@PJL SET SOURCETRAY = TRAY1\n"));
-        assert!(output.windows(29).any(|part| part == b"@PJL SET MEDIATYPE = REGULAR\n"));
+        assert!(output
+            .windows(26)
+            .any(|part| part == b"@PJL SET RESOLUTION = 600\n"));
+        assert!(output
+            .windows(25)
+            .any(|part| part == b"@PJL SET ECONOMODE = OFF\n"));
+        assert!(output
+            .windows(28)
+            .any(|part| part == b"@PJL SET SOURCETRAY = TRAY1\n"));
+        assert!(output
+            .windows(29)
+            .any(|part| part == b"@PJL SET MEDIATYPE = REGULAR\n"));
         assert!(!output.ends_with(PCL_RESET));
         assert!(output.windows(2).any(|part| part == b"\x1bE"));
     }
@@ -326,9 +326,11 @@ mod tests {
     #[test]
     fn paper_commands_follow_rawtobr3_table() {
         let a4 = build_job_preamble(PrintSettings::default(), DriverFlags::default()).unwrap();
-        assert!(a4.windows(b"\x1b&l4096a26a6d1E".len())
+        assert!(a4
+            .windows(b"\x1b&l4096a26a6d1E".len())
             .any(|part| part == b"\x1b&l4096a26a6d1E"));
-        assert!(!a4.windows(b"@PJL SET PAPER = A4\n".len())
+        assert!(!a4
+            .windows(b"@PJL SET PAPER = A4\n".len())
             .any(|part| part == b"@PJL SET PAPER = A4\n"));
 
         let folio = build_job_preamble(
@@ -339,7 +341,8 @@ mod tests {
             DriverFlags::default(),
         )
         .unwrap();
-        assert!(folio.windows(b"@PJL SET PAPER = FOLIO\n".len())
+        assert!(folio
+            .windows(b"@PJL SET PAPER = FOLIO\n".len())
             .any(|part| part == b"@PJL SET PAPER = FOLIO\n"));
     }
 
@@ -348,34 +351,50 @@ mod tests {
         let flags = DriverFlags::default();
 
         let dpi300 = build_job_preamble(
-            PrintSettings { resolution: PrintResolution::Dpi300, ..PrintSettings::default() },
+            PrintSettings {
+                resolution: PrintResolution::Dpi300,
+                ..PrintSettings::default()
+            },
             flags,
-        ).unwrap();
-        assert!(dpi300.windows(26).any(|part| part == b"@PJL SET RESOLUTION = 300\n"));
+        )
+        .unwrap();
+        assert!(dpi300
+            .windows(26).any(|part| part == b"@PJL SET RESOLUTION = 300\n"));
 
         let dpi1200 = build_job_preamble(
-            PrintSettings { resolution: PrintResolution::Dpi1200, ..PrintSettings::default() },
+            PrintSettings {
+                resolution: PrintResolution::Dpi1200,
+                ..PrintSettings::default()
+            },
             flags,
-        ).unwrap();
-        assert!(dpi1200.windows(56).any(|part| part == b"@PJL SET RESOLUTION = 1200\n@PJL SET PAPERFEEDSPEED=HALF\n"));
+        )
+        .unwrap();
+        assert!(dpi1200
+            .windows(56).any(|part| part == b"@PJL SET RESOLUTION = 1200\n@PJL SET PAPERFEEDSPEED=HALF\n"));
 
         let hq1200a = build_job_preamble(
-            PrintSettings { resolution: PrintResolution::Hq1200A, ..PrintSettings::default() },
+            PrintSettings {
+                resolution: PrintResolution::Hq1200A,
+                ..PrintSettings::default()
+            },
             flags,
-        ).unwrap();
-        assert!(hq1200a.windows(52).any(|part| part == b"@PJL SET RESOLUTION = 600\n@PJL SET RAS1200MODE = TRUE\n"));
+        )
+        .unwrap();
+        assert!(hq1200a
+            .windows(52).any(|part| part == b"@PJL SET RESOLUTION = 600\n@PJL SET RAS1200MODE = TRUE\n"));
     }
 
     #[test]
     fn custom_flags_change_the_resolution_options() {
         let flags = DriverFlags::parse("0300000000000000").unwrap();
-        let output = build_job_preamble(
-            PrintSettings::default(),
-            flags,
-        ).unwrap();
+        let output = build_job_preamble(PrintSettings::default(), flags).unwrap();
 
-        assert!(output.windows(22).any(|part| part == b"@PJL SET HQMMODE = ON\n"));
-        assert!(!output.windows(27).any(|part| part == b"@PJL SET RAS1200MODE = OFF\n"));
+        assert!(output
+            .windows(22)
+            .any(|part| part == b"@PJL SET HQMMODE = ON\n"));
+        assert!(!output
+            .windows(27)
+            .any(|part| part == b"@PJL SET RAS1200MODE = OFF\n"));
     }
 
     #[test]
@@ -391,8 +410,12 @@ mod tests {
         };
         let output = build_job_preamble(settings, DriverFlags::default()).unwrap();
 
-        assert!(output.windows(24).any(|part| part == b"@PJL SET ECONOMODE = ON\n"));
-        assert!(output.windows(24).any(|part| part == b"@PJL SET TIMEOUTSLEEP=5\n"));
+        assert!(output
+            .windows(24)
+            .any(|part| part == b"@PJL SET ECONOMODE = ON\n"));
+        assert!(output
+            .windows(24)
+            .any(|part| part == b"@PJL SET TIMEOUTSLEEP=5\n"));
         assert!(output.windows(5).any(|part| part == b"\x1b&l2H"));
         assert!(output.windows(5).any(|part| part == b"\x1b&l3X"));
         assert!(output.windows(5).any(|part| part == b"\x1b&l1S"));
@@ -440,7 +463,10 @@ mod tests {
                 &[0x80],
                 RowMarkerMode::Standard,
             ),
-            Err(JobError::InvalidRasterStride { stride: 0, length: 1 })
+            Err(JobError::InvalidRasterStride {
+                stride: 0,
+                length: 1
+            })
         );
         assert_eq!(
             assemble_page_job(
@@ -450,7 +476,10 @@ mod tests {
                 &[0x80],
                 RowMarkerMode::Standard,
             ),
-            Err(JobError::InvalidRasterStride { stride: 2, length: 1 })
+            Err(JobError::InvalidRasterStride {
+                stride: 2,
+                length: 1
+            })
         );
         assert_eq!(
             assemble_page_job(
@@ -467,6 +496,9 @@ mod tests {
     #[test]
     fn rejects_bad_flag_strings() {
         assert_eq!(DriverFlags::parse("000"), Err(JobError::InvalidFlags));
-        assert_eq!(DriverFlags::parse("000000000000000x"), Err(JobError::InvalidFlags));
+        assert_eq!(
+            DriverFlags::parse("000000000000000x"),
+            Err(JobError::InvalidFlags)
+        );
     }
 }
